@@ -115,44 +115,65 @@ $checks = @'
         performance.now=realNow;reduceMotion=false;
         moveTo(355);captures.push({name:'dam-ascent',image:canvas.toDataURL('image/png')});
         scrollProgress=sceneProgressAt(mapRiseEnd);draw();captures.push({name:'dam-crest',image:canvas.toDataURL('image/png')});
-        check(mapFinaleState(mapRiseEnd).lamps===0,'Control-panel lamps stay absent at the top of the ascent');
-        check(mapFinaleState(mapRiseEnd+12).lamps===0,'Lamps stay absent during the initial forward advance');
+        check(typeof drawMapIndicators==='undefined','All map indicators have been removed');
+        check(cameraTrailDistance>=60&&cameraY>=at(currentRouteIndex)[1]+15,'Ascent camera stays farther from the wires and higher above the dam');
         check(mapFinaleState(mapRiseEnd).reveal===0&&mapFinaleState(mapRiseEnd+12).reveal===0,'Map stays completely hidden during the ascent and forward advance');
         check(at(routeEnd)[0]>at(mapRiseEnd)[0]&&at(routeEnd)[1]===at(mapRiseEnd)[1],'Cables advance in depth on a level route after climbing');
-        check(mapFinaleState(routeEnd-1).power===0,'Map colour stays off until the conductors reach the lamps');
-        var originalContours=drawMapContours,originalIndicators=drawMapIndicators,mapCalls=0,lampCalls=0;
+        check(mapFinaleState(routeEnd-1).power===0,'Map stays off until the conductors pass underneath');
+        var originalContours=drawMapContours,mapCalls=0;
         drawMapContours=function(){mapCalls++;return originalContours.apply(this,arguments);};
-        drawMapIndicators=function(){lampCalls++;return originalIndicators.apply(this,arguments);};
         for(var beforeContact of [mapRiseEnd-20,mapRiseEnd,mapRiseEnd+12,mapWorldClearIndex]){
           scrollProgress=sceneProgressAt(beforeContact);draw();
         }
-        check(mapCalls===0&&lampCalls===0,'Renderer draws neither map nor lamps before the dam has cleared');
-        check(depthFaces.length===0&&cameraX>374,'Following camera clears the central dam and drops all old occluders');
+        check(mapCalls===0,'Renderer keeps map contours dark before the dam has cleared');
+        check(depthFaces.length===0&&cameraX>393&&cameraY>=75,'Final camera is above and beyond the entire dam');
         captures.push({name:'map-advance',image:canvas.toDataURL('image/png')});
-        scrollProgress=sceneProgressAt(mapWorldClearIndex+5);draw();captures.push({name:'map-lamps-unpowered',image:canvas.toDataURL('image/png')});
-        check(mapCalls===0&&lampCalls>0,'Only the unpowered lamps appear after the dam, with the map still hidden');
-        drawMapContours=originalContours;drawMapIndicators=originalIndicators;
-        var approaching=mapCables(lanes.map(l=>buildRibbon(currentRouteIndex,l)),mapFinaleState(mapWorldClearIndex+5),mapLayout());
-        check(approaching.every(line=>line[line.length-1][1]>mapLayout().indicatorY),'Cable tips approach the panel lamps from below before contact');
+        drawMapContours=originalContours;
         check(mapLoaded&&!mapLoadError&&mapImage.naturalWidth===1177,'Original Figma map asset loads with intrinsic dimensions');
         check(mapDocument&&mapDocument.querySelectorAll('g[id^="RU-"]').length===83,'All original SVG region groups remain addressable');
         check(mapRegionSelection.length===0&&mapRegionImages.length===0,'No regions are chosen before the user supplies them');
         var layout=mapLayout();
-        check(layout.x>=0&&layout.x+layout.w<=width&&layout.y>=0&&layout.indicatorY+layout.radius<height,'Map and three indicators fit the viewport');
-        check(layout.y+layout.h<layout.detailsTop&&layout.indicatorY+layout.radius<layout.detailsTop,'Compact map and lamps leave the lower content area clear');
-        check(height-layout.detailsTop>=height*.21,'At least a fifth of the viewport remains available for the header and company regions');
-        check(layout.spacing>layout.radius*2&&layout.spacing<layout.radius*3,'Panel lamps form a compact group without overlapping');
+        check(layout.x>=0&&layout.x+layout.w<=width&&layout.y>=0&&layout.y+layout.h<=height,'Whole map fits the screen without cropping');
+        check(layout.w>=width*.979||layout.h>=height*.959,'Map uses the full viewport along its limiting dimension');
+        check(mapCountries.length===83&&new Set(mapCountries.map(r=>r.id)).size===83,'Burn geometry uses every original region contour, including Moscow and Leningrad');
+        check(mapBurnLanes.length===3&&mapBurnLanes.every(l=>l.parts.length>0&&l.length>0),'All three conductors have continuous contour routes');
         check(Math.abs(layout.w/layout.h-1177/731.722)<.00001,'Figma map keeps its original aspect ratio');
         scrollProgress=sceneProgressAt(routeEnd);draw();captures.push({name:'map-connected',image:canvas.toDataURL('image/png')});
         var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(routeEnd),layout);
-        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-(width*.5+(lane-1)*layout.spacing),line[line.length-1][1]-layout.indicatorY)<.001),'Each conductor terminates at its own indicator');
-        scrollProgress=sceneProgressAt(routeEnd+20);draw();captures.push({name:'map-charging',image:canvas.toDataURL('image/png')});
-        check(mapFinaleState(routeEnd+20).reveal===1,'Map becomes visible only after the wires connect');
-        var receiving=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(routeEnd+20),layout);
-        check(receiving.every((line,lane)=>line[0][1]<connected[lane][0][1]),'Cable tails move upward into the indicators during absorption');
-        scrollProgress=1;draw();captures.push({name:'map-powered',image:canvas.toDataURL('image/png')});
+        var entries=mapEntryPoints(layout);
+        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001),'Each conductor enters the actual starting point of its SVG contour');
+        mapBurnProgress=0;mapBurnLastTime=1000;advanceMapBurn(journeyEnd,1100);
+        check(mapBurnProgress>0&&mapBurnProgress<.01,'Fast scrolling cannot instantly reveal the map');
+        scrollProgress=target=1;mapBurnProgress=0;mapBurnLastTime=performance.now();tick(performance.now()+16);
+        check(raf!==0&&mapBurnProgress<.01,'Burn continues animating after scrolling reaches the end');cancelAnimationFrame(raf);raf=0;lastTick=0;
+        function simulateBurn(fps){mapBurnProgress=0;mapBurnLastTime=1;for(var frame=1;frame<=fps*6;frame++)advanceMapBurn(journeyEnd,1+frame*1000/fps);return mapBurnProgress;}
+        var burn30=simulateBurn(30),burn120=simulateBurn(120);
+        check(Math.abs(burn30-.5)<.002&&Math.abs(burn30-burn120)<.002,'Contour burn takes twelve seconds and is frame-rate independent');
+        var counts=[];
+        for(var progress of [.04,.3,.65,1]){
+          scrollProgress=sceneProgressAt(routeEnd+400*progress);mapBurnProgress=progress;mapBurnLastTime=performance.now();draw();
+          captures.push({name:progress===1?'map-powered':'map-burn-'+Math.round(progress*100),image:canvas.toDataURL('image/png')});
+          // Measure the map separately: early cable tails contain many bright pixels,
+          // especially on phones, and must not count as revealed geography.
+          ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
+          var previousMotion=reduceMotion;reduceMotion=true;drawMapContours({power:progress,reveal:1},layout);reduceMotion=previousMotion;
+          var pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data,count=0;
+          for(var pixel=0;pixel<pixels.length;pixel+=4)if(Math.max(pixels[pixel],pixels[pixel+1],pixels[pixel+2])>20)count++;
+          counts.push(count);ctx.restore();
+          if(progress===.3){
+            var sparkFrames=[];
+            for(var moment of [1000,1800]){performance.now=function(){return moment;};mapBurnLastTime=moment;draw();sparkFrames.push(canvas.toDataURL());}
+            check(sparkFrames[0]!==sparkFrames[1],'Ember sparks move while the contour position is held');
+            reduceMotion=true;sparkFrames=[];
+            for(var moment of [2000,2800]){performance.now=function(){return moment;};draw();sparkFrames.push(canvas.toDataURL());}
+            check(sparkFrames[0]===sparkFrames[1],'Reduced motion removes the moving embers from a partial burn');
+            performance.now=realNow;reduceMotion=false;
+          }
+        }
+        check(counts.every((count,index)=>index===0||count>counts[index-1]),'Visible contour coverage grows through burn frames: '+counts.join(', '));
+        scrollProgress=1;mapBurnProgress=1;draw();
         check(mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(journeyEnd),layout).every(line=>line.length===0),'All three cables are fully absorbed at the final frame');
-        check(mapFinaleState(journeyEnd).power===1&&mapFinaleState(journeyEnd).charge===1,'Map and all indicators retain power at the end');
+        check(mapFinaleState(journeyEnd).power===1,'Completed contour map remains illuminated');
         var inkContext=mapLayers[0].getContext('2d'),blank=inkContext.getImageData(0,0,1,1).data;
         check(blank[3]===0,'Contour bloom has transparent surroundings rather than an opaque rectangle');
         var colourPixels=mapPoweredLayer.getContext('2d').getImageData(0,0,mapPoweredLayer.width,mapPoweredLayer.height).data,tones=[0,0,0];

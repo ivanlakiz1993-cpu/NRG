@@ -14,9 +14,10 @@ the entrance, workshop, exit, river, canyon, dam outlets, ascent and crest at
 clearance of the central ascent, visible outlet jets, flowing water at a stationary
 camera, reverse travel and a stable reduced-motion state.
 The final-map checks also verify the local Figma SVG, original region IDs and
-aspect ratio and a compact layout with reserved space below, a level advance
-past the dam, delayed compact panel lamps, a map hidden until cable contact,
-the three cable endpoints, persistent blue/indigo/green contour illumination,
+aspect ratio and full-screen fit, a higher, more distant camera above the dam,
+the absence of indicators, three cable endpoints on original SVG contours,
+the twelve-second minimum burn duration and frame-rate independence,
+growing contour coverage and persistent blue/indigo/green illumination,
 complete cable absorption, the stopped
 animation loop at the final frame and isolated region illumination. A temporary
 region selection is used only inside the test, then cleared. The production
