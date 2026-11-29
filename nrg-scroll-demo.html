@@ -500,17 +500,20 @@
     (function () {
       var story = document.querySelector(".story");
       var stage = document.querySelector(".story-stage");
+      var network = document.querySelector(".network");
+      var sections = Array.from(document.querySelectorAll("main > section"));
       var panels = Array.from(document.querySelectorAll(".story-panel"));
       var nodes = Array.from(document.querySelectorAll(".network-node"));
       var progressBars = Array.from(document.querySelectorAll(".story-progress b"));
       var chapterNum = document.getElementById("chapter-num");
       var chapterName = document.getElementById("chapter-name");
       var scheduled = false;
+      var displayedProgress;
 
       function setStep(step) {
         if (stage.getAttribute("data-step") === String(step)) return;
         stage.setAttribute("data-step", String(step));
-        document.querySelector(".network").setAttribute("data-step", String(step));
+        network.setAttribute("data-step", String(step));
         panels.forEach(function (panel, index) { panel.classList.toggle("is-active", index === step); });
         nodes.forEach(function (node, index) { node.classList.toggle("is-on", index === [0, 1, 2, 3][(step + 0) % 4] || index === [0, 1, 2, 3][(step + 1) % 4]); });
         progressBars.forEach(function (bar, index) { bar.classList.toggle("is-active", index <= step); });
@@ -522,22 +525,24 @@
         var storyTop = story.getBoundingClientRect().top + scrollY;
         var travel = Math.max(1, story.offsetHeight - window.innerHeight);
         var progress = Math.max(0, Math.min(1, (scrollY - storyTop) / travel));
-        stage.style.setProperty("--p", progress.toFixed(3));
-        var step = Math.min(2, Math.floor(progress * 3));
-        setStep(step);
-
-        var sections = Array.from(document.querySelectorAll("main > section"));
+        var chapterLine = window.innerHeight * .48;
         var activeName = "Вступление";
         var activeNum = "00";
         sections.forEach(function (section, index) {
           var rect = section.getBoundingClientRect();
-          if (rect.top <= window.innerHeight * .48 && rect.bottom > window.innerHeight * .48) {
+          if (rect.top <= chapterLine && rect.bottom > chapterLine) {
             activeNum = String(index).padStart(2, "0");
             activeName = section.id === "chain" ? "Система" : section.id === "services" ? "Услуги" : section.id === "method" ? "Подход" : section.id === "contact" ? "Контакт" : (section.classList.contains("hero") ? "Вступление" : "Информация");
           }
         });
-        chapterNum.textContent = activeNum;
-        chapterName.textContent = activeName;
+        var nextProgress = progress.toFixed(3);
+        if (nextProgress !== displayedProgress) {
+          stage.style.setProperty("--p", nextProgress);
+          displayedProgress = nextProgress;
+        }
+        setStep(Math.min(2, Math.floor(progress * 3)));
+        if (chapterNum.textContent !== activeNum) chapterNum.textContent = activeNum;
+        if (chapterName.textContent !== activeName) chapterName.textContent = activeName;
       }
 
       function onScroll() {

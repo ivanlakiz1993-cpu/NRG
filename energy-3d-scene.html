@@ -283,9 +283,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var area=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(area)<.00001)return;
         var left=Math.max(0,Math.floor(Math.min(ax,bx,cx))),right=Math.min(depthWidth-1,Math.ceil(Math.max(ax,bx,cx)));
         var top=Math.max(0,Math.floor(Math.min(ay,by,cy))),bottom=Math.min(depthHeight-1,Math.ceil(Math.max(ay,by,cy)));
+        if(left>right||top>bottom)return;
         var px=[ax,bx,cx],py=[ay,by,cy];
+        var ux=by-cy,vx=cy-ay,uy=cx-bx,vy=ax-cx;
         for(var y=top;y<=bottom;y++){
           var scan=y+.5,minX=Infinity,maxX=-Infinity;
+          var uRow=uy*(scan-cy),vRow=vy*(scan-cy),rowIndex=y*depthWidth;
           for(var edge=0;edge<3;edge++){
             var next=(edge+1)%3;
             if((py[edge]<=scan&&py[next]>=scan)||(py[next]<=scan&&py[edge]>=scan)){
@@ -296,10 +299,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           // Keep a one-pixel guard; the original barycentric test remains authoritative.
           var rowLeft=Math.max(left,Math.floor(minX-.5)-1),rowRight=Math.min(right,Math.ceil(maxX-.5)+1);
           for(var x=rowLeft;x<=rowRight;x++){
-            var u=((by-cy)*(x+.5-cx)+(cx-bx)*(y+.5-cy))/area;
-            var v=((cy-ay)*(x+.5-cx)+(ax-cx)*(y+.5-cy))/area,w=1-u-v;
+            var offset=x+.5-cx;
+            var u=(ux*offset+uRow)/area;
+            var v=(vx*offset+vRow)/area,w=1-u-v;
             if(u<0||v<0||w<0)continue;
-            var inv=u/a.depth+v/b.depth+w/c.depth,index=y*depthWidth+x;
+            var inv=u/a.depth+v/b.depth+w/c.depth,index=rowIndex+x;
             if(inv>depthBuffer[index])depthBuffer[index]=inv;
           }
         }
@@ -1026,6 +1030,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function drawMovingWater(reveal){
         var time=reduceMotion?0:performance.now()*.001;
+        var baseColor=rgb(contourBase),glintColor=rgb(contourGlint);
         // Broken, lengthwise surface currents replace evenly spaced cross-river stripes.
         for(var current=0;current<11;current++){
           var flow=[];
@@ -1033,7 +1038,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var z=-216+current*6.1+Math.sin(x*.095-time*1.4+current*1.7)*1.15+Math.sin(x*.19+current)*.38;
             flow.push([x,.16+Math.sin(x*.21-time*2+current)*.065,z]);
           }
-          strokePath3D(flow,rgb(contourBase),reveal*(.13+(current%3)*.035),.5);
+          strokePath3D(flow,baseColor,reveal*(.13+(current%3)*.035),.5);
         }
         for(var fleck=0;fleck<108;fleck++){
           var speed=3.8+(fleck%5)*.8;
@@ -1041,29 +1046,29 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var fx=193+distance,fz=-216+(fleck*37%64)+Math.sin(time*.65+fleck)*.7;
           var length=1.5+(fleck%6)*.75;
           var crest=.2+Math.sin(time*1.7+fleck)*.08;
-          strokePath3D([[fx,.13,fz],[fx-length*.48,crest,fz+.35],[fx-length,.13,fz-.16]],rgb(contourBase),reveal*(.16+(fleck%4)*.075),.55+(fleck%3)*.12);
+          strokePath3D([[fx,.13,fz],[fx-length*.48,crest,fz+.35],[fx-length,.13,fz-.16]],baseColor,reveal*(.16+(fleck%4)*.075),.55+(fleck%3)*.12);
         }
         for(var stone=0;stone<shoreRocks.length;stone+=2){
-          var rock=shoreRocks[stone],eddy=[];
+          var rock=shoreRocks[stone],eddy=[],spread=rock.radius*(1.35+.12*Math.sin(time*1.8+stone));
           for(var step=0;step<=12;step++){
-            var angle=-1+step*.27,spread=rock.radius*(1.35+.12*Math.sin(time*1.8+stone));
+            var angle=-1+step*.27;
             eddy.push([rock.x-1.1+Math.cos(angle)*spread*1.6,.17,rock.z+Math.sin(angle)*spread]);
           }
-          strokePath3D(eddy,rgb(contourBase),reveal*.26,.55);
+          strokePath3D(eddy,baseColor,reveal*.26,.55);
         }
         // Arcing 3D jets drop from the mouths into a shallow, turbulent plunge pool.
         for(var jetIndex=0;jetIndex<outletStreams.length;jetIndex++){
           var jet=outletStreams[jetIndex];
-          strokePath3D(jet,rgb(contourBase),reveal*.26,.65);
+          strokePath3D(jet,baseColor,reveal*.26,.65);
           var phase=(time*.75+jetIndex*.137)%1,start=Math.floor(phase*11);
-          strokePath3D(jet.slice(start,start+5),rgb(contourGlint),reveal*.59,.8);
+          strokePath3D(jet.slice(start,start+5),glintColor,reveal*.59,.8);
         }
         // Whitewater fans outward from the turbine outlets and travels downstream.
         for(var outlet=0;outlet<4;outlet++)for(var spray=0;spray<5;spray++){
           var cycle=((time*(5+spray*.55)+spray*7.2+outlet*3.7)%34+34)%34;
           var sx=345-cycle,spread=cycle*.16;
           var sz=-219+outlet*23+(spray-2)*(.7+spread*.28);
-          strokePath3D([[sx+3,.14,sz-.3],[sx+1,.14,sz+.45],[sx-1.2,.14,sz-.2],[sx-3,.14,sz+.35]],rgb(contourGlint),reveal*(.22+.25*(1-cycle/34)),.75+(spray%2)*.25);
+          strokePath3D([[sx+3,.14,sz-.3],[sx+1,.14,sz+.45],[sx-1.2,.14,sz-.2],[sx-3,.14,sz+.35]],glintColor,reveal*(.22+.25*(1-cycle/34)),.75+(spray%2)*.25);
         }
       }
       function drawHydroScene(head){
@@ -1226,17 +1231,23 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var area=(b.y-c.y)*(a.x-c.x)+(c.x-b.x)*(a.y-c.y);
             if(Math.abs(area)<.00001)continue;
             var top=Math.max(0,Math.floor(Math.min(a.y,b.y,c.y))),bottom=Math.min(height,Math.ceil(Math.max(a.y,b.y,c.y)));
+            var edges=[[a,b],[b,c],[c,a]],ux=b.y-c.y,vx=c.y-a.y,uy=c.x-b.x,vy=a.x-c.x;
             for(var y=top;y<bottom;y++){
-              var intersections=[],scan=y+.5;
-              for(var edge of [[a,b],[b,c],[c,a]]){
+              var scan=y+.5,minX=Infinity,maxX=-Infinity,hits=0;
+              for(var edge of edges){
                 var p=edge[0],q=edge[1];
-                if((p.y<=scan&&q.y>scan)||(q.y<=scan&&p.y>scan))intersections.push(p.x+(q.x-p.x)*(scan-p.y)/(q.y-p.y));
+                if((p.y<=scan&&q.y>scan)||(q.y<=scan&&p.y>scan)){
+                  var crossing=p.x+(q.x-p.x)*(scan-p.y)/(q.y-p.y);
+                  minX=Math.min(minX,crossing);maxX=Math.max(maxX,crossing);hits++;
+                }
               }
-              if(intersections.length<2)continue;
-              var left=Math.max(0,Math.floor(Math.min(...intersections))),right=Math.min(width,Math.ceil(Math.max(...intersections))),start=-1;
+              if(hits<2)continue;
+              var left=Math.max(0,Math.floor(minX)),right=Math.min(width,Math.ceil(maxX)),start=-1;
+              var uRow=uy*(scan-c.y),vRow=vy*(scan-c.y);
               function inverseAt(x){
-                var u=((b.y-c.y)*(x+.5-c.x)+(c.x-b.x)*(scan-c.y))/area;
-                var v=((c.y-a.y)*(x+.5-c.x)+(a.x-c.x)*(scan-c.y))/area;
+                var offset=x+.5-c.x;
+                var u=(ux*offset+uRow)/area;
+                var v=(vx*offset+vRow)/area;
                 return u/a.depth+v/b.depth+(1-u-v)/c.depth;
               }
               for(var x=left;x<right;){
@@ -1930,13 +1941,20 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             pending.forEach(function(part,index){
               var count=part.closed?part.anchors.length:1;
               for(var j=0;j<count;j++){
-                var p=part.anchors[j],distance=Math.hypot(p[0]-cursor[0],p[1]-cursor[1]);
+                var p=part.anchors[j],dx=p[0]-cursor[0],dy=p[1]-cursor[1];
+                // Either axis alone can rule out a nearer anchor.
+                if(Math.abs(dx)>=best||Math.abs(dy)>=best)continue;
+                var distance=Math.hypot(dx,dy);
                 if(distance<best){best=distance;chosen=index;anchor=j;}
               }
             });
             var part=pending.splice(chosen,1)[0];part.entry=part.length*anchor/24;part.entryPoint=part.anchors[anchor];
             part.start=total;total+=part.length;ordered.push(part);
-            var end=part.svg.getPointAtLength(part.closed?part.entry:part.length);cursor=[end.x,end.y];
+            if(part.closed)cursor=part.entryPoint;
+            else{
+              var end=part.svg.getPointAtLength(part.length);
+              cursor=[end.x,end.y];
+            }
           }
           return {parts:ordered,length:total};
         });
@@ -2161,14 +2179,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           drawStreetscape(head);drawHydroScene(head);
           drawWindField(head,performance.now()/1000);
         }else prepareDepth([]);
-        var ribbons=lanes.map(lane=>buildRibbon(i,lane));
+        var ribbons=finale.absorb<1?lanes.map(lane=>buildRibbon(i,lane)):null;
         var time=performance.now()/1000;
         if(finale.darkness>0){
           ctx.save();ctx.globalAlpha=finale.darkness;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);ctx.restore();
         }
         var layout=mapLayout();
         if(finale.handoff>0){
-          drawInnerCurrent(mapCables(ribbons,finale,layout),time,true);
+          if(ribbons)drawInnerCurrent(mapCables(ribbons,finale,layout),time,true);
         }else{
           drawInnerCurrent(ribbons,time);drawCrossingSparks(ribbons,time);
         }
