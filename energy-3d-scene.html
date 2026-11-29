@@ -1453,21 +1453,25 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             strokePaths3D(buildingEdges,'#f8f8f8',fade*contourTransition*.2,1.5);
             strokePaths3D(buildingEdges,rgb(contourHalo),fade*.22,2.1);
             strokePaths3D(buildingEdges,gradient,fade,.95);
+            var windowFrames=[],windowMullions=[];
             face.windows.forEach(function(pane){
               var points=pane.points;
               var floor=points[0][1]/roofHeight;
               var amount=smoothstep((grow-.5-floor*.18)/.25);
               if(amount<=0)return;
-              var light=smoothstep((building.z-head[2]-.07*pane.row-.04*pane.col)/1.4);
               var path=partialPath3D(closedPath(points),amount);
-              strokePath3D(path,'#070707',fade*contourTransition*.22,1.5);
-              strokePath3D(path,gradient,fade*.92,.65);
+              if(path.length>1)windowFrames.push(path);
               if(amount>.95&&(pane.style===0||pane.style===3)){
                 var mullions=panePaths(points).mullions;
-                strokePath3D(partialPath3D(mullions[0],smoothstep((amount-.95)/.05)),gradient,fade*.55,.4);
-                if(pane.style===3)strokePath3D(mullions[1],gradient,fade*.55,.4);
+                var mullionAmount=smoothstep((amount-.95)/.05);
+                var mullion=partialPath3D(mullions[0],mullionAmount);
+                if(mullion.length>1)windowMullions.push(mullion);
+                if(pane.style===3){var second=partialPath3D(mullions[1],mullionAmount);if(second.length>1)windowMullions.push(second);}
               }
             });
+            strokePaths3D(windowFrames,'#070707',fade*contourTransition*.22,1.5);
+            strokePaths3D(windowFrames,gradient,fade*.92,.65);
+            strokePaths3D(windowMullions,gradient,fade*.55,.4);
             ctx.restore();
         });
         // Glazing is clipped at construction, then depth-tested per visible pixel.
