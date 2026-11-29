@@ -44,6 +44,10 @@
       var width = 0;
       var height = 0;
       var dpr = 1;
+      var sceneScale=1;
+      var sceneOffsetX=0;
+      var sceneOffsetY=0;
+      var narrowScreen=false;
       var focal = 600;
       var scrollProgress = 0;
       var cameraZ = 18;
@@ -242,6 +246,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var cores=navigator.hardwareConcurrency||4;
         var limitedConnection=connection&&(connection.saveData||/[2]g/.test(connection.effectiveType||""));
         quality=(mobile||cores<=4||limitedConnection)?"low":"high";
+        narrowScreen=window.innerWidth<768;
+        sceneScale=narrowScreen?Math.min(1,width/768):1;
+        sceneOffsetX=(width*(1-sceneScale))*0.5;
+        sceneOffsetY=(height*(1-sceneScale))*0.5;
         frameInterval=quality==="low"?1000/30:1000/60;
         dpr=Math.min(window.devicePixelRatio||1,quality==="low"?1.25:2);
         var pixelBudget=quality==="low"?2200000:4200000;
@@ -250,8 +258,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         canvas.width=Math.round(width*dpr); canvas.height=Math.round(height*dpr);
         skyLayer.width=canvas.width;skyLayer.height=canvas.height;
         backgroundKey='';viewKey='';
-        ctx.setTransform(dpr,0,0,dpr,0,0);
-        focal=Math.min(width,height)*1.04;
+        ctx.setTransform(dpr*sceneScale,0,0,dpr*sceneScale,dpr*sceneOffsetX,dpr*sceneOffsetY);
+        focal=Math.min(width,height)*1.04*sceneScale;
         render(performance.now()/1000);
       }
 
@@ -560,7 +568,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var edge=side<0?Math.min(...corridor):Math.max(...corridor);
         var x=edge+side*(7+w*.5+(block%2)*.8);
         var h=(7+(block*5+(side===1?4:0))%10)*2.2;
-        streetscape.push({x:x,z:z,w:w,depth:depth,h:h,side:side,variant:(block+(side===1?3:0))%8,seed:block*1.37+side});
+        streetscape.push({x:x,z:z,w:w,depth:depth,h:h,side:side,background:block>=8,variant:(block+(side===1?3:0))%8,seed:block*1.37+side});
       }
       function makeArchitecture(building){
         var faces=[],x=building.x,z=building.z,w=building.w,d=building.depth,h=building.h;
@@ -1366,6 +1374,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           return insideFactory?0:building.final?factoryPower(data.centreX-5,pane.row):smoothstep((building.z-head[2]+1.8-.07*pane.row)/1.2);
         }
         streetscape.forEach(function(building){
+          if(narrowScreen&&building.background)return;
           var ahead=building.routeIndex===undefined?head[2]-building.z:building.routeIndex-currentRouteIndex;
           var grow=drawingProgress(building,head),leave=buildingLeave(building,ahead);
           if((grow<=0&&!(building.final&&insideFactory))||leave<=0||(!building.final&&building.routeIndex===undefined&&building.z>cameraZ-4))return;
@@ -1461,7 +1470,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(amount<=0)return;
               var path=partialPath3D(closedPath(points),amount);
               if(path.length>1)windowFrames.push(path);
-              if(amount>.95&&(pane.style===0||pane.style===3)){
+              if(!narrowScreen&&amount>.95&&(pane.style===0||pane.style===3)){
                 var mullions=panePaths(points).mullions;
                 var mullionAmount=smoothstep((amount-.95)/.05);
                 var mullion=partialPath3D(mullions[0],mullionAmount);
@@ -1478,7 +1487,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         factoryWindows.forEach(function(pane){
           drawWindowLight(pane.points,pane.color,pane.alpha,true,pane.face);
           strokePath3D(closedPath(pane.points),rgb(contourBase),.85,.7);
-          strokePath3D(panePaths(pane.points).mullions[0],rgb(contourBase),.65,.65);
+          if(!narrowScreen)strokePath3D(panePaths(pane.points).mullions[0],rgb(contourBase),.65,.65);
         });
         active.forEach(function(building){if(building.final)drawFactoryDetails(building,head,lightNow,insideFactory);});
       }
@@ -1912,9 +1921,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             ctx.stroke();
             ctx.globalAlpha=flash;ctx.shadowBlur=3;ctx.strokeStyle='#ffffff';ctx.lineWidth=.8;ctx.stroke();
             ctx.globalAlpha=flash*.55;ctx.strokeStyle='#a9dfff';ctx.lineWidth=.75;
-            ctx.beginPath();ctx.moveTo(bolt[3][0],bolt[3][1]);
-            ctx.lineTo(bolt[4][0]+nx*span*.23,bolt[4][1]+ny*span*.23);
-            ctx.lineTo(bolt[5][0]+nx*span*.31,bolt[5][1]+ny*span*.31);ctx.stroke();
+            var forkStart=bolt[Math.min(3,bolt.length-1)],forkMid=bolt[Math.min(4,bolt.length-1)],forkEnd=bolt[Math.min(5,bolt.length-1)];
+            ctx.beginPath();ctx.moveTo(forkStart[0],forkStart[1]);
+            ctx.lineTo(forkMid[0]+nx*span*.23,forkMid[1]+ny*span*.23);
+            ctx.lineTo(forkEnd[0]+nx*span*.31,forkEnd[1]+ny*span*.31);ctx.stroke();
           }
         }
         ctx.restore();
