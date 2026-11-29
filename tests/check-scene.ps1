@@ -127,7 +127,7 @@ $checks = @'
         scrollProgress=sceneProgressAt(mapRiseEnd);draw();
         check(mapFinaleState(mapRiseEnd).reveal===0&&mapFinaleState(mapRiseEnd+12).reveal===0,'Map stays completely hidden during the ascent and forward advance');
         check(at(routeEnd)[0]>at(mapRiseEnd)[0]&&at(routeEnd)[1]===at(mapRiseEnd)[1],'Cables advance in depth on a level route after climbing');
-        check(mapFinaleState(routeEnd-1).power===0,'Map stays off until the conductors pass underneath');
+        check(mapFinaleState(mapEntryIndex-1).power===0,'Map stays off until the conductors pass underneath');
         var originalContours=drawMapContours,mapCalls=0;
         drawMapContours=function(){mapCalls++;return originalContours.apply(this,arguments);};
         for(var beforeContact of [mapRiseEnd-20,mapRiseEnd,mapRiseEnd+12,mapWorldClearIndex]){
@@ -146,17 +146,20 @@ $checks = @'
         check(mapCountries.length===83&&new Set(mapCountries.map(r=>r.id)).size===83,'Burn geometry uses every original region contour, including Moscow and Leningrad');
         check(mapBurnLanes.length===3&&mapBurnLanes.every(l=>l.parts.length>0&&l.length>0),'All three conductors have continuous contour routes');
         check(Math.abs(layout.w/layout.h-1177/731.722)<.00001,'Figma map keeps its original aspect ratio');
-        scrollProgress=sceneProgressAt(routeEnd);draw();captures.push({name:'map-connected',image:canvas.toDataURL('image/png')});
-        var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(routeEnd),layout);
+        scrollProgress=sceneProgressAt(mapEntryIndex);draw();captures.push({name:'map-connected',image:canvas.toDataURL('image/png')});
+        var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(mapEntryIndex),layout);
         var entries=mapEntryPoints(layout);
-        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001),'Each conductor enters the actual starting point of its SVG contour');
+        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&Math.abs(entries[1][0]-width*.5)<.001&&Math.abs(entries[1][1]-Math.min(height*.785,layout.y+layout.h*.88))<.001,'Conductors enter a single compact bundle at the reference point');
+        check(entries[1][1]>=layout.y&&entries[1][1]<=layout.y+layout.h,'Bundle entry stays on the map in portrait and landscape layouts');
+        check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=18.001&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle stays parallel without spreading before entry');
         mapBurnProgress=0;mapBurnLastTime=1000;advanceMapBurn(journeyEnd,1100);
-        check(mapBurnProgress>0&&mapBurnProgress<.01,'Fast scrolling cannot instantly reveal the map');
+        check(mapBurnProgress>0&&mapBurnProgress<.04,'Fast scrolling cannot instantly reveal the map');
         scrollProgress=target=1;mapBurnProgress=0;mapBurnLastTime=performance.now();tick(performance.now()+16);
-        check(raf!==0&&mapBurnProgress<.01,'Burn continues animating after scrolling reaches the end');cancelAnimationFrame(raf);raf=0;lastTick=0;
-        function simulateBurn(fps){mapBurnProgress=0;mapBurnLastTime=1;for(var frame=1;frame<=fps*6;frame++)advanceMapBurn(journeyEnd,1+frame*1000/fps);return mapBurnProgress;}
+        check(raf!==0&&mapBurnProgress<.04,'Burn continues animating after scrolling reaches the end');cancelAnimationFrame(raf);raf=0;lastTick=0;
+        function simulateBurn(fps,seconds=2){mapBurnProgress=0;mapBurnLastTime=1;for(var frame=1;frame<=fps*seconds;frame++)advanceMapBurn(mapEntryIndex+1,1+frame*1000/fps);return mapBurnProgress;}
         var burn30=simulateBurn(30),burn120=simulateBurn(120);
-        check(Math.abs(burn30-.5)<.002&&Math.abs(burn30-burn120)<.002,'Contour burn takes twelve seconds and is frame-rate independent');
+        check(Math.abs(burn30-.5)<.002&&Math.abs(burn30-burn120)<.002,'Parallel reveal completes in four seconds without additional scrolling');
+        simulateBurn(60,.25);check(mapFinaleState(mapEntryIndex+1).absorb===1,'Cable bundle disappears under the map within a quarter second');
         var counts=[];
         for(var progress of [.04,.3,.65,1]){
           scrollProgress=sceneProgressAt(routeEnd+400*progress);mapBurnProgress=progress;mapBurnLastTime=performance.now();draw();
@@ -165,8 +168,14 @@ $checks = @'
           // especially on phones, and must not count as revealed geography.
           ctx.save();ctx.globalAlpha=1;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
           var previousMotion=reduceMotion;reduceMotion=true;drawMapContours({power:progress,reveal:1},layout);reduceMotion=previousMotion;
-          var pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data,count=0;
-          for(var pixel=0;pixel<pixels.length;pixel+=4)if(Math.max(pixels[pixel],pixels[pixel+1],pixels[pixel+2])>20)count++;
+          var pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data,count=0,sectors=[0,0,0,0,0,0];
+          for(var pixel=0;pixel<pixels.length;pixel+=4)if(Math.max(pixels[pixel],pixels[pixel+1],pixels[pixel+2])>20){
+            count++;
+            var sx=(pixel/4%canvas.width)/dpr,sy=Math.floor(pixel/4/canvas.width)/dpr;
+            var col=Math.floor((sx-layout.x)/(layout.w/3)),row=Math.floor((sy-layout.y)/(layout.h/2));
+            if(col>=0&&col<3&&row>=0&&row<2)sectors[row*3+col]++;
+          }
+          if(progress===.04)check(sectors.every(count=>count>0),'Contours start across all sides of the map together: '+sectors.join(', '));
           counts.push(count);ctx.restore();
           if(progress===.3){
             var sparkFrames=[];
@@ -174,7 +183,7 @@ $checks = @'
             check(sparkFrames[0]!==sparkFrames[1],'Ember sparks move while the contour position is held');
             reduceMotion=true;sparkFrames=[];
             for(var moment of [2000,2800]){performance.now=function(){return moment;};draw();sparkFrames.push(canvas.toDataURL());}
-            check(sparkFrames[0]===sparkFrames[1],'Reduced motion removes the moving embers from a partial burn');
+            check(sparkFrames[0]===sparkFrames[1],'Reduced motion keeps the revealed map and embers stable');
             performance.now=realNow;reduceMotion=false;
           }
         }
@@ -202,8 +211,8 @@ $checks = @'
         check(mapRegionImages.length===2&&mapRegionImages.every(r=>r.image.naturalWidth===1177&&r.layer),'Selected regions render from the original SVG groups');
         captures.push({name:'map-region-check',image:canvas.toDataURL('image/png')});
         mapRegionSelection=[];await loadMapRegions();
-        scrollProgress=sceneProgressAt(routeEnd);draw();
-        check(mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(routeEnd),layout).every(line=>line.length>0),'Reverse scroll restores the absorbed conductors');
+        scrollProgress=sceneProgressAt(mapEntryIndex);draw();
+        check(mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(mapEntryIndex),layout).every(line=>line.length>0),'Reverse scroll restores the absorbed conductors');
         moveTo(242);check(buildStrokeTrace(hydroPaths[0].points).hasVisibleSamples,'Reverse travel restores the canyon shoreline');
       }catch(error){results.push({name:error.stack,pass:false});}
       var output=document.createElement('pre');output.id='scene-check-results';output.textContent=JSON.stringify({results:results,captures:captures});document.body.appendChild(output);

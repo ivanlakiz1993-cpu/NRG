@@ -16,8 +16,9 @@ camera, reverse travel and a stable reduced-motion state.
 The final-map checks also verify the local Figma SVG, original region IDs and
 aspect ratio and full-screen fit, fixed frontal camera framing with a vertical
 lift above the dam and a stationary final pose,
-the absence of indicators, three cable endpoints on original SVG contours,
-the twelve-second minimum burn duration and frame-rate independence,
+the absence of indicators, a compact parallel cable bundle at the shared entry,
+quarter-second cable entry, a four-second automatic parallel reveal,
+frame-rate independence and simultaneous coverage across the map,
 growing contour coverage and persistent blue/indigo/green illumination,
 complete cable absorption, the stopped
 animation loop at the final frame and isolated region illumination. A temporary
