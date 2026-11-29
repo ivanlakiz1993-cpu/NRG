@@ -67,7 +67,7 @@
       var reduceMotion=motionQuery.matches;
       // Geometry is immutable. Keep derived paths until their shape or camera changes.
       var pathData=new WeakMap(),projectedPaths=new WeakMap(),projectedWindows=new WeakMap(),viewKey='',viewRevision=0;
-      var combinedStrokes=new WeakMap(),ribbonCache=[],architectureMasks=new WeakMap();
+      var combinedStrokes=new WeakMap(),ribbonCache=[];
       function geometryData(points){
         var data=pathData.get(points);
         if(!data){
@@ -97,7 +97,7 @@
         var key=[width,height,dpr,cameraX,cameraY,cameraZ,...cameraForward].join();
         if(key===viewKey)return;
         viewKey=key;viewRevision++;
-        projectedPaths=new WeakMap();projectedWindows=new WeakMap();architectureMasks=new WeakMap();
+        projectedPaths=new WeakMap();projectedWindows=new WeakMap();
       }
       function projectedPolygon(points){
         var projected=projectedPaths.get(points);
@@ -525,8 +525,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.drawImage(skyLayer,0,0,width,height);
       }
       function maskArchitecture(points){
-        var mask=architectureMasks.get(points);
-        if(!mask){
         var projected=projectedPolygon(points).filter(p=>p.visible).sort((a,b)=>a.x-b.x||a.y-b.y);
         if(projected.length<3)return;
         function cross(o,a,b){return (a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x)}
@@ -534,10 +532,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         projected.forEach(function(p){while(lower.length>1&&cross(lower[lower.length-2],lower[lower.length-1],p)<=0)lower.pop();lower.push(p)});
         projected.slice().reverse().forEach(function(p){while(upper.length>1&&cross(upper[upper.length-2],upper[upper.length-1],p)<=0)upper.pop();upper.push(p)});
         var hull=lower.slice(0,-1).concat(upper.slice(0,-1));
-        mask=new Path2D();mask.moveTo(hull[0].x,hull[0].y);hull.slice(1).forEach(p=>mask.lineTo(p.x,p.y));mask.closePath();
-        architectureMasks.set(points,mask);
-        }
-        ctx.save();ctx.clip(mask);
+        ctx.save();ctx.beginPath();ctx.moveTo(hull[0].x,hull[0].y);hull.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.clip();
         ctx.drawImage(skyLayer,0,0,width,height);ctx.restore();
       }
       // Continuous streetscape: staggered architecture frames both sides of the journey.
