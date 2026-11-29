@@ -1882,7 +1882,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var mapLayers=[],mapLayerKey='',mapRegionImages=[],mapPoweredLayer=null;
       var mapCountries=[],mapBurnLanes=[],mapBurnProgress=0,mapBurnLastTime=0;
       var mapBurnDuration=2;
-      var mapEntryCache=null,mapHitContext=document.createElement('canvas').getContext('2d');
+      var mapEntryCache=null;
       var mapReady=Promise.all([
         new Promise(function(resolve){
           mapImage.onload=function(){mapLoaded=true;mapLayerKey='';resolve(true);if(typeof update==='function')update();};
@@ -1987,29 +1987,32 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function mapEntryPoints(layout){
         var key=[width,height,layout.x,layout.y,layout.scale,mapCountries.length].join();
         if(mapEntryCache&&mapEntryCache.key===key)return mapEntryCache.points;
-        var gap=Math.max(3,Math.min(9,width*.0048));
+        var gap=Math.max(12,Math.min(20,width*.013));
+        var y=height-Math.max(20,Math.min(36,height*.045));
         var points=[0,1,2].map(function(lane){
-          var x=width*.5+(lane-1)*gap,sourceX=(x-layout.x)/layout.scale;
-          return [x,layout.y+mapBottomEdgeAt(sourceX)*layout.scale];
+          return [width*.5+(lane-1)*gap,y];
         });
         mapEntryCache={key:key,points:points};return points;
       }
-      function mapPointInside(x,y){
-        return mapCountries.some(country=>mapHitContext.isPointInPath(country.path,x,y));
-      }
-      function mapBottomEdgeAt(x){
-        // Find the first actual land boundary approached from below. Refine only
-        // at load/resize; per-frame cable geometry reuses the cached entry points.
-        for(var y=731.722;y>=0;y-=2){
-          if(!mapPointInside(x,y))continue;
-          var inside=y,outside=y+2;
-          for(var step=0;step<14;step++){
-            var middle=(inside+outside)*.5;
-            if(mapPointInside(x,middle))inside=middle;else outside=middle;
-          }
-          return (inside+outside)*.5;
-        }
-        return 731.722;
+      function drawMapIndicators(state,layout){
+        var visibility=smoothstep((state.handoff-.8)/.2);
+        if(visibility<=0)return;
+        var power=smoothstep(state.power/.035),radius=Math.max(3.5,Math.min(5,width*.003));
+        ctx.save();ctx.globalAlpha=visibility;
+        mapEntryPoints(layout).forEach(function(point,lane){
+          var x=point[0],y=point[1],color=lane===1?[118,106,247]:wireColors[lane];
+          var halo=ctx.createRadialGradient(x,y,radius,x,y,radius*5);
+          halo.addColorStop(0,rgb(color,.42*power));halo.addColorStop(1,rgb(color,0));
+          ctx.fillStyle=halo;ctx.beginPath();ctx.arc(x,y,radius*5,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#0b0e13';ctx.strokeStyle='#414752';ctx.lineWidth=.8;
+          ctx.beginPath();ctx.arc(x,y,radius+1.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+          var lens=ctx.createRadialGradient(x-radius*.25,y-radius*.3,0,x,y,radius);
+          lens.addColorStop(0,rgb(mixColor(color,[242,249,255],.15+power*.65)));
+          lens.addColorStop(.5,rgb(mixColor([8,11,17],color,.25+power*.75)));
+          lens.addColorStop(1,rgb(mixColor([3,5,9],color,.12+power*.3)));
+          ctx.fillStyle=lens;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+        });
+        ctx.restore();
       }
       function mapRaster(source,color,layout){
         var layer=document.createElement('canvas'),scale=dpr;
@@ -2161,6 +2164,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(finale.handoff>0){
           if(finale.handoff===1&&finale.absorb<1)maskMapLand(layout);
           if(finale.power>0)drawMapContours(finale,layout);
+          drawMapIndicators(finale,layout);
         }
       }
       function render(time) { draw(time); }

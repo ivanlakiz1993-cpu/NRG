@@ -115,7 +115,7 @@ $checks = @'
         performance.now=realNow;reduceMotion=false;
         moveTo(355);captures.push({name:'dam-ascent',image:canvas.toDataURL('image/png')});
         scrollProgress=sceneProgressAt(mapRiseEnd);draw();captures.push({name:'dam-crest',image:canvas.toDataURL('image/png')});
-        check(typeof drawMapIndicators==='undefined','All map indicators have been removed');
+        check(mapFinaleState(mapRiseEnd).handoff===0,'Indicator lamps stay hidden during the dam ascent');
         var cameraPoses=[];
         for(var poseIndex of [nearestRouteIndex(349,-185),nearestRouteIndex(355,-185),mapRiseEnd,mapWorldClearIndex,routeEnd]){
           camera(poseIndex);cameraPoses.push({x:cameraX,y:cameraY,z:cameraZ,forward:cameraForward.slice(),focal:focal});
@@ -151,11 +151,12 @@ $checks = @'
         var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(mapEntryIndex),layout);
         var entries=mapEntryPoints(layout);
         var beforeEntry=mapCables(lanes.map(l=>buildRibbon(mapWorldClearIndex,l)),mapFinaleState(mapWorldClearIndex),layout);
-        check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already meet the lower contour before contact without extending then shortening');
-        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&Math.abs(entries[1][0]-width*.5)<.001,'Conductors enter a single compact bundle at the lower map contour');
-        check(entries.every(p=>{var x=(p[0]-layout.x)/layout.scale,y=(p[1]-layout.y)/layout.scale;return mapPointInside(x,y-.1)&&!mapPointInside(x,y+.1); }),'Every cable tip touches the real SVG land boundary, with land above and empty space below');
-        check(entries[1][1]>=layout.y&&entries[1][1]<=layout.y+layout.h,'Bundle entry stays on the map in portrait and landscape layouts');
-        check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=18.001&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle stays parallel without spreading before entry');
+        check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already meet the lamps before contact without extending then shortening');
+        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&Math.abs(entries[1][0]-width*.5)<.001,'Every conductor enters its own lamp at bottom centre');
+        check(entries.every(p=>p[1]>height*.9&&p[1]<height-10)&&entries[0][0]<entries[1][0]&&entries[1][0]<entries[2][0],'Three separate lamps stay inside the bottom safe margin');
+        check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=40.001&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle stays parallel without spreading before entry');
+        var lampSamples=[0,1].map(power=>{ctx.save();ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);drawMapIndicators({handoff:1,power:power},layout);ctx.restore();return entries.map(p=>Array.from(ctx.getImageData(Math.round(p[0]*dpr),Math.round(p[1]*dpr),1,1).data).slice(0,3));});
+        check(lampSamples[1].every((pixel,lane)=>pixel.reduce((sum,v)=>sum+v,0)>lampSamples[0][lane].reduce((sum,v)=>sum+v,0)),'All three lamp lenses brighten when the streams arrive');
         mapBurnProgress=0;mapBurnLastTime=1000;advanceMapBurn(journeyEnd,1100);
         check(mapBurnProgress>0&&mapBurnProgress<.06,'Fast scrolling cannot instantly reveal the map');
         scrollProgress=target=1;mapBurnProgress=0;mapBurnLastTime=performance.now();tick(performance.now()+16);

@@ -16,7 +16,8 @@ camera, reverse travel and a stable reduced-motion state.
 The final-map checks also verify the local Figma SVG, original region IDs and
 aspect ratio and full-screen fit, fixed frontal camera framing with a vertical
 lift above the dam and a stationary final pose,
-the absence of indicators, a compact parallel cable bundle entering the real lower SVG contour,
+three small bottom-centred indicator lamps, a compact parallel cable bundle entering
+their centres without a vertical jump, brighter lenses on contact and safe edge margins,
 quarter-second cable entry, a two-second automatic parallel reveal,
 frame-rate independence and simultaneous coverage across the map,
 growing contour coverage and persistent blue/indigo/green illumination,
