@@ -1277,7 +1277,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function factoryPower(worldX,row){
         // The leading cable reaches the entrance at x=84 and the exit at x=184.
         // Spatial, deterministic sequencing also behaves correctly on reverse scrolling.
-        return smoothstep((currentRouteHeadX-Math.max(82,worldX-2)-(row||0)*.65)/5);
+        return smoothstep((at(currentRouteIndex)[0]-Math.max(82,worldX-2)-(row||0)*.65)/5);
       }
       function detailAmount(grow,stage){
         stage=Math.min(stage,.94);
@@ -1356,9 +1356,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           ctx.restore();
         }
       }
-      var currentRouteHeadX=0;
       function drawStreetscape(head){
-        currentRouteHeadX=head[0];
         var time=reduceMotion?0:performance.now()*.00035;
         var lightNow=performance.now();
         var insideFactory=cameraX>84&&cameraX<184&&cameraZ>-214&&cameraZ<-163;
