@@ -1912,9 +1912,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             ctx.stroke();
             ctx.globalAlpha=flash;ctx.shadowBlur=3;ctx.strokeStyle='#ffffff';ctx.lineWidth=.8;ctx.stroke();
             ctx.globalAlpha=flash*.55;ctx.strokeStyle='#a9dfff';ctx.lineWidth=.75;
-            ctx.beginPath();ctx.moveTo(bolt[3][0],bolt[3][1]);
-            ctx.lineTo(bolt[4][0]+nx*span*.23,bolt[4][1]+ny*span*.23);
-            ctx.lineTo(bolt[5][0]+nx*span*.31,bolt[5][1]+ny*span*.31);ctx.stroke();
+            var forkStart=bolt[Math.min(3,bolt.length-1)],forkMid=bolt[Math.min(4,bolt.length-1)],forkEnd=bolt[Math.min(5,bolt.length-1)];
+            ctx.beginPath();ctx.moveTo(forkStart[0],forkStart[1]);
+            ctx.lineTo(forkMid[0]+nx*span*.23,forkMid[1]+ny*span*.23);
+            ctx.lineTo(forkEnd[0]+nx*span*.31,forkEnd[1]+ny*span*.31);ctx.stroke();
           }
         }
         ctx.restore();
