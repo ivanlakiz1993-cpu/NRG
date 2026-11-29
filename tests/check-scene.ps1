@@ -141,6 +141,7 @@ $checks = @'
         check(mapDocument&&mapDocument.querySelectorAll('g[id^="RU-"]').length===83,'All original SVG region groups remain addressable');
         check(mapRegionSelection.length===0&&mapRegionImages.length===0,'No regions are chosen before the user supplies them');
         var layout=mapLayout();
+        check(journeyEnd===mapEntryIndex+1&&sceneProgressAt(mapEntryIndex)>.99,'Scroll ends at map contact without an empty final stretch');
         check(layout.x>=0&&layout.x+layout.w<=width&&layout.y>=0&&layout.y+layout.h<=height,'Whole map fits the screen without cropping');
         check(layout.w>=width*.979||layout.h>=height*.959,'Map uses the full viewport along its limiting dimension');
         check(mapCountries.length===83&&new Set(mapCountries.map(r=>r.id)).size===83,'Burn geometry uses every original region contour, including Moscow and Leningrad');
