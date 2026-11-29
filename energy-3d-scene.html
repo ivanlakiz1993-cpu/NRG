@@ -1969,7 +1969,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var power=index>mapEntryIndex?mapBurnProgress:0;
         return {
           reveal:power>0?1:0,
-          handoff:smoothstep((index-mapWorldClearIndex)/2),
+          // Settle the bundle during the lift, before the map can appear.
+          // Contact must not reposition or extend the cable tips.
+          handoff:smoothstep((index-mapRiseEnd)/(mapWorldClearIndex-mapRiseEnd)),
           darkness:smoothstep((index-mapWorldClearIndex+8)/8),
           absorb:smoothstep(power/.12),
           power:power
@@ -2154,8 +2156,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           drawInnerCurrent(ribbons,time);drawCrossingSparks(ribbons,time);
         }
         if(finale.handoff>0){
-          if(finale.absorb<1)maskMapLand(layout);
-          drawMapContours(finale,layout);
+          if(finale.handoff===1&&finale.absorb<1)maskMapLand(layout);
+          if(finale.power>0)drawMapContours(finale,layout);
         }
       }
       function render(time) { draw(time); }

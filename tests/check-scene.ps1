@@ -149,6 +149,8 @@ $checks = @'
         scrollProgress=sceneProgressAt(mapEntryIndex);draw();captures.push({name:'map-connected',image:canvas.toDataURL('image/png')});
         var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(mapEntryIndex),layout);
         var entries=mapEntryPoints(layout);
+        var beforeEntry=mapCables(lanes.map(l=>buildRibbon(mapWorldClearIndex,l)),mapFinaleState(mapWorldClearIndex),layout);
+        check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already meet the lower contour before contact without extending then shortening');
         check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&Math.abs(entries[1][0]-width*.5)<.001,'Conductors enter a single compact bundle at the lower map contour');
         check(entries.every(p=>{var x=(p[0]-layout.x)/layout.scale,y=(p[1]-layout.y)/layout.scale;return mapPointInside(x,y-.1)&&!mapPointInside(x,y+.1); }),'Every cable tip touches the real SVG land boundary, with land above and empty space below');
         check(entries[1][1]>=layout.y&&entries[1][1]<=layout.y+layout.h,'Bundle entry stays on the map in portrait and landscape layouts');
