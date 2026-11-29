@@ -1822,9 +1822,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             for(var pulse=0;pulse<2;pulse++){
               var head=((phase+pulse*.5)%1)*(projected.length-1);
               var tail=Math.min(projected.length*.18,18);
+              var from=Math.max(0,head-tail),to=Math.min(projected.length-1,head);
+              if(to-from<1)continue;
               ctx.beginPath();
-              for(var step=0;step<=18;step++){
-                var position=(head-tail+tail*step/18+projected.length)%projected.length;
+              var steps=quality==="low"?10:18;
+              for(var step=0;step<=steps;step++){
+                var position=from+(to-from)*step/steps;
                 var n=Math.floor(position),t=position-n,a=projected[n],b=projected[Math.min(n+1,projected.length-1)],x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
                 if(step===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
               }
