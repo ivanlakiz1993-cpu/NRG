@@ -63,6 +63,9 @@
       var cameraTarget = [0,0,0];
       var previousTarget = [0,0,0];
       var lastFrame = 0;
+      var frameInterval=1000/60;
+      var lastRenderTime=-Infinity;
+      var quality="high";
       var motionQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
       var reduceMotion=motionQuery.matches;
       // Geometry is immutable. Keep derived paths until their shape or camera changes.
@@ -233,7 +236,16 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function resize() {
         var rect=canvas.getBoundingClientRect();
         width=Math.max(1,rect.width); height=Math.max(1,rect.height);
-        dpr=Math.min(window.devicePixelRatio||1,2);
+        var connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+        var mobile=matchMedia("(max-width: 700px), (pointer: coarse)").matches;
+        var cores=navigator.hardwareConcurrency||4;
+        var limitedConnection=connection&&(connection.saveData||/[2]g/.test(connection.effectiveType||""));
+        quality=(mobile||cores<=4||limitedConnection)?"low":"high";
+        frameInterval=quality==="low"?1000/30:1000/60;
+        dpr=Math.min(window.devicePixelRatio||1,quality==="low"?1.25:2);
+        var pixelBudget=quality==="low"?2200000:4200000;
+        dpr=Math.min(dpr,Math.sqrt(pixelBudget/(width*height)));
+        dpr=Math.max(.75,dpr);
         canvas.width=Math.round(width*dpr); canvas.height=Math.round(height*dpr);
         skyLayer.width=canvas.width;skyLayer.height=canvas.height;
         backgroundKey='';viewKey='';
@@ -1104,11 +1116,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         // Long, curved furrows rise and dip with the hills instead of forming a flat triangle.
         var furrows=windTerrain?windTerrain.furrows:[],hillContours=windTerrain?windTerrain.contours:[];
         if(!windTerrain){
-          for(var row=0;row<10;row++){
-            var across=-.78+row*.173,zBase=windLand.centerZ+across*windLand.radiusZ;
+          var rowCount=quality==="low"?7:10,sampleCount=quality==="low"?16:26,rowStep=1.56/(rowCount-1);
+          for(var row=0;row<rowCount;row++){
+            var across=-.78+row*rowStep,zBase=windLand.centerZ+across*windLand.radiusZ;
             var halfWidth=windLand.radiusX*Math.sqrt(1-across*across)*.92,line=[];
-            for(var sample=0;sample<=26;sample++){
-              var u=sample/26,x=windLand.centerX-halfWidth+u*halfWidth*2;
+            for(var sample=0;sample<=sampleCount;sample++){
+              var u=sample/sampleCount,x=windLand.centerX-halfWidth+u*halfWidth*2;
               var z=zBase+Math.sin(x*.027+row*.53)*3.2+Math.sin(x*.061-row*.31)*.8;
               line.push([x,windGroundHeight(x,z)+.025,z]);
             }
@@ -1791,7 +1804,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           // A faint conductor remains visible when its energy pulse has passed.
           stroke(line,rgb(mixColor(color,[210,225,245],.45)),(.19+(lane===0?.03:0))*reveal,1.35*weight);
           var phase=reduceMotion?offsets[lane]:((time*speeds[lane]+offsets[lane])%1+1)%1;
-          var tail=length*.72,sections=16;
+          var tail=length*.72,sections=quality==="low"?8:16;
           ctx.save();
           ctx.globalCompositeOperation='lighter';
           ctx.shadowColor=rgb(color);
@@ -1857,8 +1870,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var alongLength=Math.hypot(alongX,alongY)||1,ux=alongX/alongLength,uy=alongY/alongLength;
             var nx=-uy,ny=ux,span=Math.min(22,Math.max(8,p.scale*1.15));
             var bolt=[];
-            for(var step=0;step<=7;step++){
-              var t=step/7,jitter=(step===0||step===7)?0:Math.sin(j*12.7+step*8.3)*span*.17;
+            var boltSteps=quality==="low"?4:7;
+            for(var step=0;step<=boltSteps;step++){
+              var t=step/boltSteps,jitter=(step===0||step===boltSteps)?0:Math.sin(j*12.7+step*8.3)*span*.17;
               bolt.push([p.x+(t-.5)*span*ux+nx*jitter,p.y+(t-.5)*span*uy+ny*jitter]);
             }
             ctx.globalAlpha=.72*flash;ctx.shadowColor='#91cbff';ctx.shadowBlur=12;
@@ -2135,7 +2149,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var color=mixColor(wireColors[colorLane],[255,242,208],.55);
         ctx.shadowColor=rgb(color);ctx.shadowBlur=9;ctx.fillStyle='#fff7df';
         ctx.beginPath();ctx.arc(head[0],head[1],1.25,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-        for(var spark=0;spark<8;spark++){
+        for(var spark=0;spark<(quality==="low"?4:8);spark++){
           var phase=(time*1.35+spark*.173+lane*.31)%1,angle=spark*2.399+lane*1.7;
           var distance=2+phase*(9+(spark%3)*4),dx=Math.cos(angle),dy=Math.sin(angle);
           ctx.globalAlpha=(1-phase)*(1-phase)*.85;ctx.strokeStyle=rgb(color);ctx.lineWidth=.65;
@@ -2186,12 +2200,20 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var elapsed=lastTick?Math.min(100,timestamp-lastTick):1000/60;lastTick=timestamp;
         scrollProgress+=(target-scrollProgress)*(reduceMotion?1:1-Math.pow(.86,elapsed/(1000/60)));
         if(Math.abs(target-scrollProgress)<.0001)scrollProgress=target;
-        draw();
+        if(timestamp-lastRenderTime>=frameInterval||reduceMotion){
+          lastRenderTime=timestamp;
+          draw();
+        }
         var inMap=sceneStart+scrollProgress*(journeyEnd-sceneStart)>mapEntryIndex;
         if(target!==scrollProgress||(!reduceMotion&&scrollProgress>0&&(!inMap||mapBurnProgress<1)))raf=requestAnimationFrame(tick);
         else lastTick=0;
       }
-      function update(){target=Math.min(1,Math.max(0,scrollY/Math.max(1,document.documentElement.scrollHeight-innerHeight)));if(!document.hidden&&!raf)raf=requestAnimationFrame(tick)}
+      function update(){
+        var maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+        target=Math.min(1,Math.max(0,scrollY/maxScroll));
+        if(scrollY>=maxScroll-2)target=1;
+        if(!document.hidden&&!raf)raf=requestAnimationFrame(tick);
+      }
       function visibilityChanged(){
         if(document.hidden){cancelAnimationFrame(raf);raf=0;lastTick=0;mapBurnLastTime=0;}
         else update();
