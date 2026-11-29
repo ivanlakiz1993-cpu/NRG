@@ -1788,6 +1788,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           });
           for(var wire=0;wire<3;wire++){
             var lateral=[-1.55,0,1.55][wire]+attachment[wire],vertical=(wire-1)*.055;
+            var braidStart=smoothstep((k-(originalRouteEnd-18))/42);
+            var braidEnd=1-smoothstep((k-1190)/90);
+            var braidEnvelope=braidStart*braidEnd;
+            if(braidEnvelope>0){
+              var braidPhase=k*.026+wire*Math.PI*2/3;
+              lateral+=Math.sin(braidPhase)*2.05*braidEnvelope;
+              vertical+=Math.cos(braidPhase)*.16*braidEnvelope;
+            }
             lines[wire].push([v[0]+nx*lateral,v[1]+vertical,v[2]+nz*lateral]);
           }
         }
