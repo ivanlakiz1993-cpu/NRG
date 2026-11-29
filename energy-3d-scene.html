@@ -44,6 +44,7 @@
       var width = 0;
       var height = 0;
       var dpr = 1;
+      var portraitMobile=false;
       var focal = 600;
       var scrollProgress = 0;
       var cameraZ = 18;
@@ -243,6 +244,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var limitedConnection=connection&&(connection.saveData||/[2]g/.test(connection.effectiveType||""));
         quality=(mobile||cores<=4||limitedConnection)?"low":"high";
         frameInterval=quality==="low"?1000/30:1000/60;
+        portraitMobile=window.innerWidth<600&&window.innerHeight>window.innerWidth*1.2;
         dpr=Math.min(window.devicePixelRatio||1,quality==="low"?1.25:2);
         var pixelBudget=quality==="low"?2200000:4200000;
         dpr=Math.min(dpr,Math.sqrt(pixelBudget/(width*height)));
@@ -251,7 +253,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         skyLayer.width=canvas.width;skyLayer.height=canvas.height;
         backgroundKey='';viewKey='';
         ctx.setTransform(dpr,0,0,dpr,0,0);
-        focal=Math.min(width,height)*1.04;
+        focal=(portraitMobile?width*.82:Math.min(width,height)*1.04);
         render(performance.now()/1000);
       }
 
@@ -263,7 +265,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(depth<=1.6) { out.visible=false; return out; }
         var s=focal/depth;
         out.x=width*.5+vx*s;
-        out.y=height*.51-vy*s;
+        out.y=(portraitMobile?height*.43:height*.51)-vy*s;
         out.scale=s; out.depth=depth; out.visible=true;
         return out;
       }
