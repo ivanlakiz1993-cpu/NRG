@@ -150,6 +150,8 @@ $checks = @'
         scrollProgress=sceneProgressAt(mapEntryIndex);draw();captures.push({name:'map-connected',image:canvas.toDataURL('image/png')});
         var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(mapEntryIndex),layout);
         var entries=mapEntryPoints(layout);
+        var appearing=mapCables(lanes.map(l=>buildRibbon(mapRiseEnd+30,l)),{handoff:.81,absorb:0},layout);
+        check(appearing.every((line,lane)=>line.every(p=>p[1]>=entries[lane][1]-.001)&&Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001),'Streams terminate inside the lamps from their first visible frame, without overshoot');
         var beforeEntry=mapCables(lanes.map(l=>buildRibbon(mapWorldClearIndex,l)),mapFinaleState(mapWorldClearIndex),layout);
         check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already meet the lamps before contact without extending then shortening');
         check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&Math.abs(entries[1][0]-width*.5)<.001,'Every conductor enters its own lamp at bottom centre');

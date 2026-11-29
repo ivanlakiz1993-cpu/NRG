@@ -2001,16 +2001,25 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.globalAlpha=visibility;
         mapEntryPoints(layout).forEach(function(point,lane){
           var x=point[0],y=point[1],color=lane===1?[118,106,247]:wireColors[lane];
-          var halo=ctx.createRadialGradient(x,y,radius,x,y,radius*5);
-          halo.addColorStop(0,rgb(color,.42*power));halo.addColorStop(1,rgb(color,0));
-          ctx.fillStyle=halo;ctx.beginPath();ctx.arc(x,y,radius*5,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle='#0b0e13';ctx.strokeStyle='#414752';ctx.lineWidth=.8;
-          ctx.beginPath();ctx.arc(x,y,radius+1.5,0,Math.PI*2);ctx.fill();ctx.stroke();
+          var halo=ctx.createRadialGradient(x,y,radius,x,y,radius*3.2);
+          halo.addColorStop(0,rgb(color,.24*power));halo.addColorStop(1,rgb(color,0));
+          ctx.fillStyle=halo;ctx.beginPath();ctx.arc(x,y,radius*3.2,0,Math.PI*2);ctx.fill();
+          // Machined metal bezel and recessed rubber seal around a glass lens.
+          var bezel=ctx.createLinearGradient(x-radius,y-radius-2,x+radius,y+radius+2);
+          bezel.addColorStop(0,'#77828e');bezel.addColorStop(.23,'#39424d');
+          bezel.addColorStop(.52,'#11171e');bezel.addColorStop(.8,'#4c5662');bezel.addColorStop(1,'#202831');
+          ctx.fillStyle='#020305';ctx.beginPath();ctx.arc(x,y+.6,radius+2.2,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle=bezel;ctx.beginPath();ctx.arc(x,y,radius+1.7,0,Math.PI*2);ctx.fill();
+          ctx.fillStyle='#070a0e';ctx.beginPath();ctx.arc(x,y,radius+.5,0,Math.PI*2);ctx.fill();
           var lens=ctx.createRadialGradient(x-radius*.25,y-radius*.3,0,x,y,radius);
-          lens.addColorStop(0,rgb(mixColor(color,[242,249,255],.15+power*.65)));
-          lens.addColorStop(.5,rgb(mixColor([8,11,17],color,.25+power*.75)));
-          lens.addColorStop(1,rgb(mixColor([3,5,9],color,.12+power*.3)));
+          lens.addColorStop(0,rgb(mixColor(color,[242,249,255],.12+power*.43)));
+          lens.addColorStop(.5,rgb(mixColor([8,11,17],color,.2+power*.7)));
+          lens.addColorStop(1,rgb(mixColor([3,5,9],color,.1+power*.28)));
           ctx.fillStyle=lens;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+          ctx.strokeStyle='rgba(233,243,255,.38)';ctx.lineWidth=.65;
+          ctx.beginPath();ctx.arc(x,y,radius*.78,Math.PI*1.12,Math.PI*1.78);ctx.stroke();
+          ctx.fillStyle='rgba(245,250,255,.38)';ctx.beginPath();
+          ctx.ellipse(x-radius*.28,y-radius*.36,radius*.26,radius*.13,-.35,0,Math.PI*2);ctx.fill();
         });
         ctx.restore();
       }
@@ -2060,6 +2069,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function mapCables(ribbons,state,layout){
         if(state.absorb>=1)return [[],[],[]];
         var entries=mapEntryPoints(layout);
+        // Finish alignment before the lamps fade in; no tips pass above them.
+        var alignment=smoothstep(state.handoff/.8);
         return ribbons.map(function(line,lane){
           var visible=[];
           for(var point of line){var p=projectInto(...point,{});if(p.visible)visible.push([p.x,p.y]);}
@@ -2067,7 +2078,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           for(var index=0;index<count;index++){
             var t=index/(count-1),destination=mapCablePoint(lane,state.absorb+(1-state.absorb)*t,layout,entries);
             var origin=visible[index]||destination;
-            out.push(origin.map((v,axis)=>v+(destination[axis]-v)*state.handoff));
+            out.push(origin.map((v,axis)=>v+(destination[axis]-v)*alignment));
           }
           return out;
         });
