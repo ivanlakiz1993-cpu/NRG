@@ -149,16 +149,17 @@ $checks = @'
         scrollProgress=sceneProgressAt(mapEntryIndex);draw();captures.push({name:'map-connected',image:canvas.toDataURL('image/png')});
         var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(mapEntryIndex),layout);
         var entries=mapEntryPoints(layout);
-        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&Math.abs(entries[1][0]-width*.5)<.001&&Math.abs(entries[1][1]-Math.min(height*.785,layout.y+layout.h*.88))<.001,'Conductors enter a single compact bundle at the reference point');
+        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&Math.abs(entries[1][0]-width*.5)<.001,'Conductors enter a single compact bundle at the lower map contour');
+        check(entries.every(p=>{var x=(p[0]-layout.x)/layout.scale,y=(p[1]-layout.y)/layout.scale;return mapPointInside(x,y-.1)&&!mapPointInside(x,y+.1); }),'Every cable tip touches the real SVG land boundary, with land above and empty space below');
         check(entries[1][1]>=layout.y&&entries[1][1]<=layout.y+layout.h,'Bundle entry stays on the map in portrait and landscape layouts');
         check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=18.001&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle stays parallel without spreading before entry');
         mapBurnProgress=0;mapBurnLastTime=1000;advanceMapBurn(journeyEnd,1100);
-        check(mapBurnProgress>0&&mapBurnProgress<.04,'Fast scrolling cannot instantly reveal the map');
+        check(mapBurnProgress>0&&mapBurnProgress<.06,'Fast scrolling cannot instantly reveal the map');
         scrollProgress=target=1;mapBurnProgress=0;mapBurnLastTime=performance.now();tick(performance.now()+16);
-        check(raf!==0&&mapBurnProgress<.04,'Burn continues animating after scrolling reaches the end');cancelAnimationFrame(raf);raf=0;lastTick=0;
-        function simulateBurn(fps,seconds=2){mapBurnProgress=0;mapBurnLastTime=1;for(var frame=1;frame<=fps*seconds;frame++)advanceMapBurn(mapEntryIndex+1,1+frame*1000/fps);return mapBurnProgress;}
+        check(raf!==0&&mapBurnProgress<.06,'Burn continues animating after scrolling reaches the end');cancelAnimationFrame(raf);raf=0;lastTick=0;
+        function simulateBurn(fps,seconds=1){mapBurnProgress=0;mapBurnLastTime=1;for(var frame=1;frame<=fps*seconds;frame++)advanceMapBurn(mapEntryIndex+1,1+frame*1000/fps);return mapBurnProgress;}
         var burn30=simulateBurn(30),burn120=simulateBurn(120);
-        check(Math.abs(burn30-.5)<.002&&Math.abs(burn30-burn120)<.002,'Parallel reveal completes in four seconds without additional scrolling');
+        check(Math.abs(burn30-.5)<.002&&Math.abs(burn30-burn120)<.002,'Parallel reveal completes in two seconds without additional scrolling');
         simulateBurn(60,.25);check(mapFinaleState(mapEntryIndex+1).absorb===1,'Cable bundle disappears under the map within a quarter second');
         var counts=[];
         for(var progress of [.04,.3,.65,1]){
