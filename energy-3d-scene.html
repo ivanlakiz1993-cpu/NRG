@@ -1788,13 +1788,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           });
           for(var wire=0;wire<3;wire++){
             var lateral=[-1.55,0,1.55][wire]+attachment[wire],vertical=(wire-1)*.055;
-            var braidStart=smoothstep((k-(originalRouteEnd-18))/42);
-            var braidEnd=1-smoothstep((k-1190)/90);
+            var braidStart=smoothstep((k-(sceneStart+100))/220);
+            var braidEnd=1-smoothstep((k-(mapRiseEnd+120))/220);
             var braidEnvelope=braidStart*braidEnd;
             if(braidEnvelope>0){
-              var braidPhase=k*.026+wire*Math.PI*2/3;
-              lateral+=Math.sin(braidPhase)*2.05*braidEnvelope;
-              vertical+=Math.cos(braidPhase)*.16*braidEnvelope;
+              var braidPhase=k*.007+wire*Math.PI*2/3;
+              lateral+=Math.sin(braidPhase)*.9*braidEnvelope;
+              vertical+=Math.cos(braidPhase)*.04*braidEnvelope;
             }
             lines[wire].push([v[0]+nx*lateral,v[1]+vertical,v[2]+nz*lateral]);
           }
@@ -1900,14 +1900,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var current=(b[j][0]-a[j][0])*dz-(b[j][2]-a[j][2])*dx;
             if(previous*current>0||Math.abs(previous-current)<1e-8)continue;
             var distance=Math.hypot(a[j][0]-b[j][0],a[j][2]-b[j][2]);
-            if(distance>1.2)continue;
+            if(distance>2.2)continue;
             var p=projectInto((a[j][0]+b[j][0])*.5,(a[j][1]+b[j][1])*.5+.09,(a[j][2]+b[j][2])*.5,{});
             if(!p.visible||p.x<0||p.x>width||p.y<0||p.y>height||!visibleAt(p.x,p.y,1/p.depth))continue;
             var key=first+':'+second+':'+Math.round((a.routeStart+j*a.routeStep)/6);
             if(!crossingFlashes.has(key))crossingFlashes.set(key,time);
             var age=time-crossingFlashes.get(key);
-            if(age>.2)continue;
-            var flash=1-age/.2;
+            if(age>.32)continue;
+            var flash=1-age/.32;
             var next=projectInto(a[Math.min(j+5,count-1)][0],a[Math.min(j+5,count-1)][1],a[Math.min(j+5,count-1)][2],{});
             var alongX=next.visible?next.x-p.x:1,alongY=next.visible?next.y-p.y:0;
             var alongLength=Math.hypot(alongX,alongY)||1,ux=alongX/alongLength,uy=alongY/alongLength;
