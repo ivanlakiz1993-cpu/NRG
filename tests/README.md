@@ -14,7 +14,8 @@ the entrance, workshop, exit, river, canyon, dam outlets, ascent and crest at
 clearance of the central ascent, visible outlet jets, flowing water at a stationary
 camera, reverse travel and a stable reduced-motion state.
 The final-map checks also verify the local Figma SVG, original region IDs and
-aspect ratio and full-screen fit, a higher, more distant camera above the dam,
+aspect ratio and full-screen fit, fixed frontal camera framing with a vertical
+lift above the dam and a stationary final pose,
 the absence of indicators, three cable endpoints on original SVG contours,
 the twelve-second minimum burn duration and frame-rate independence,
 growing contour coverage and persistent blue/indigo/green illumination,

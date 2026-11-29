@@ -116,7 +116,15 @@ $checks = @'
         moveTo(355);captures.push({name:'dam-ascent',image:canvas.toDataURL('image/png')});
         scrollProgress=sceneProgressAt(mapRiseEnd);draw();captures.push({name:'dam-crest',image:canvas.toDataURL('image/png')});
         check(typeof drawMapIndicators==='undefined','All map indicators have been removed');
-        check(cameraTrailDistance>=60&&cameraY>=at(currentRouteIndex)[1]+15,'Ascent camera stays farther from the wires and higher above the dam');
+        var cameraPoses=[];
+        for(var poseIndex of [nearestRouteIndex(349,-185),nearestRouteIndex(355,-185),mapRiseEnd,mapWorldClearIndex,routeEnd]){
+          camera(poseIndex);cameraPoses.push({x:cameraX,y:cameraY,z:cameraZ,forward:cameraForward.slice(),focal:focal});
+        }
+        check(cameraPoses.every(p=>Math.abs(p.x-cameraPoses[0].x)<.00001&&Math.abs(p.z+185)<.00001&&p.focal===cameraPoses[0].focal),'Camera keeps the reference distance without moving closer or farther during ascent');
+        check(cameraPoses.every(p=>Math.abs(p.forward[0]-1)<.00001&&Math.abs(p.forward[1])+Math.abs(p.forward[2])<.00001),'Camera stays frontal without pitching or turning at the end');
+        check(cameraPoses.every((p,index)=>index===0||p.y>=cameraPoses[index-1].y),'Camera movement is a monotonic vertical lift');
+        check(Math.abs(cameraPoses[3].y-cameraPoses[4].y)<.00001,'Camera holds still after rising above the dam');
+        scrollProgress=sceneProgressAt(mapRiseEnd);draw();
         check(mapFinaleState(mapRiseEnd).reveal===0&&mapFinaleState(mapRiseEnd+12).reveal===0,'Map stays completely hidden during the ascent and forward advance');
         check(at(routeEnd)[0]>at(mapRiseEnd)[0]&&at(routeEnd)[1]===at(mapRiseEnd)[1],'Cables advance in depth on a level route after climbing');
         check(mapFinaleState(routeEnd-1).power===0,'Map stays off until the conductors pass underneath');
@@ -126,7 +134,7 @@ $checks = @'
           scrollProgress=sceneProgressAt(beforeContact);draw();
         }
         check(mapCalls===0,'Renderer keeps map contours dark before the dam has cleared');
-        check(depthFaces.length===0&&cameraX>393&&cameraY>=75,'Final camera is above and beyond the entire dam');
+        check(depthFaces.length===0&&damCrest.every(p=>{var v=projectInto(p[0]+11,p[1]+4,p[2],{});return !v.visible||v.y>height;}),'Final vertical lift places even the far dam crest below the screen');
         captures.push({name:'map-advance',image:canvas.toDataURL('image/png')});
         drawMapContours=originalContours;
         check(mapLoaded&&!mapLoadError&&mapImage.naturalWidth===1177,'Original Figma map asset loads with intrinsic dimensions');
