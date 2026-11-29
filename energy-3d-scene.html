@@ -2070,9 +2070,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
-          var color=mixColor(wireColors[index],[220,246,255],.35);
-          ctx.strokeStyle=rgb(color);ctx.lineWidth=Math.max(.68,.58/scale);ctx.globalAlpha=.9;
+          ctx.lineWidth=Math.max(.68,.58/scale);ctx.globalAlpha=.9;
           lane.parts.forEach(function(part,partIndex){
+            // Keep the northern islands the same violet as their mainland region.
+            var colorLane=part.id==='RU-SA'?1:index,color=mixColor(wireColors[colorLane],[220,246,255],.35);
+            ctx.strokeStyle=rgb(color);
             // Every region starts together; closed contours grow in both directions.
             var amount=part.length*state.power,from=part.closed?part.entry-amount*.5:0;
             if(amount<=0)return;
@@ -2086,7 +2088,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               strokeBurnRange(part,from+amount-tail,tail);
               var position=((from+amount)%part.length+part.length)%part.length,p=part.svg.getPointAtLength(position);
               var head=[layout.x+p.x*scale,layout.y+p.y*scale];
-              ctx.restore();drawMapEmber(head,index,time,scale,layout);
+              ctx.restore();drawMapEmber(head,index,time,scale,layout,colorLane);
             }
           });
         });
@@ -2107,11 +2109,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(length>first){ctx.setLineDash([length-first,part.length+1]);ctx.lineDashOffset=0;ctx.stroke(part.path);}
         ctx.setLineDash([]);ctx.lineDashOffset=0;
       }
-      function drawMapEmber(head,lane,time,scale,layout){
+      function drawMapEmber(head,lane,time,scale,layout,colorLane=lane){
         // The caller is in SVG space; draw sparks in CSS pixels for stable sizing.
         ctx.save();ctx.translate(-layout.x/scale,-layout.y/scale);ctx.scale(1/scale,1/scale);
         ctx.globalCompositeOperation='lighter';ctx.setLineDash([]);ctx.lineCap='round';
-        var color=mixColor(wireColors[lane],[255,242,208],.55);
+        var color=mixColor(wireColors[colorLane],[255,242,208],.55);
         ctx.shadowColor=rgb(color);ctx.shadowBlur=9;ctx.fillStyle='#fff7df';
         ctx.beginPath();ctx.arc(head[0],head[1],1.25,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
         for(var spark=0;spark<8;spark++){
