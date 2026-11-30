@@ -20,9 +20,28 @@
       background: radial-gradient(ellipse at 50% 53%, transparent 30%, rgba(2,6,14,.008) 72%, rgba(2,6,14,.025) 100%);
     }
     canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+    .loader {
+      position: fixed; z-index: 5; inset: 0; display: grid; place-items: center;
+      padding: 24px; color: #f1f5f8; background: #000;
+      font: 500 14px/1.5 system-ui, sans-serif;
+      transition: background-color .45s ease, opacity .45s ease, visibility .45s ease;
+    }
+    .loader.has-scene { background: rgba(0,0,0,.42); }
+    .loader.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .loader-panel { width: min(320px, 100%); text-align: center; }
+    .loader-track { height: 3px; overflow: hidden; background: rgba(255,255,255,.2); }
+    .loader-progress {
+      width: 0; height: 100%; background: linear-gradient(90deg,#35b7ff,#8edbff);
+      transition: width .22s ease-out;
+    }
+    .loader-percent { display: block; margin-top: 10px; color: #c6d1da; font-variant-numeric: tabular-nums; }
+    .loader[hidden] { display: none; }
     @media (max-width: 700px) {
       .screen { min-height: 0; }
       .flight { height: calc(100svh + 2140svh * var(--journey-span, 1)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .loader, .loader-progress { transition-duration: 0s; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
@@ -30,6 +49,14 @@
   </style>
 </head>
 <body>
+  <div class="loader" id="scene-loader" role="status" aria-live="polite">
+    <div class="loader-panel">
+      <div class="loader-track" role="progressbar" aria-label="Загрузка энергосцены" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="loader-progress" id="loader-progress"></div>
+      </div>
+      <span class="loader-percent" id="loader-percent">0%</span>
+    </div>
+  </div>
   <main class="flight" aria-label="Интерактивная 3D-сцена энергопередачи">
     <div class="screen">
       <canvas id="scene" aria-label="Три электрических потока поднимаются над плотиной и плавно прорисовывают границы регионов на карте России"></canvas>
@@ -37,6 +64,44 @@
   </main>
   <script>
     (function () {
+      var loader=document.getElementById("scene-loader");
+      var loaderProgress=document.getElementById("loader-progress");
+      var loaderPercent=document.getElementById("loader-percent");
+      var loaderBar=loader.querySelector('[role="progressbar"]');
+      var loadProgress=0,loadTarget=0,loaderProgressRaf=0,loaderHiddenScheduled=false;
+      var sceneRendered=false,documentLoaded=document.readyState==="complete";
+      var mapAssetsReady=false,loaderFinishing=false;
+      function setLoadingProgress(value){
+        loadTarget=Math.max(loadTarget,Math.min(100,Math.round(value)));
+        if(!loaderProgressRaf)loaderProgressRaf=requestAnimationFrame(animateLoadingProgress);
+      }
+      function animateLoadingProgress(){
+        loaderProgressRaf=0;
+        var difference=loadTarget-loadProgress;
+        if(difference>0){
+          loadProgress=Math.min(loadTarget,loadProgress+Math.max(.45,Math.min(2.5,difference*.08)));
+          var displayed=Math.floor(loadProgress);
+          loaderProgress.style.width=displayed+"%";
+          loaderPercent.textContent=displayed+"%";
+          loaderBar.setAttribute("aria-valuenow",displayed);
+        }
+        if(loadProgress<loadTarget)loaderProgressRaf=requestAnimationFrame(animateLoadingProgress);
+        else if(loaderFinishing&&loadProgress===100&&!loaderHiddenScheduled){
+          loaderHiddenScheduled=true;
+          setTimeout(function(){loader.classList.add("is-hidden");},320);
+        }
+      }
+      function finishLoadingWhenReady(){
+        if(!sceneRendered||!documentLoaded||!mapAssetsReady||loaderFinishing)return;
+        loaderFinishing=true;
+        setLoadingProgress(100);
+      }
+      window.addEventListener("load",function(){
+        documentLoaded=true;setLoadingProgress(72);finishLoadingWhenReady();
+      },{once:true});
+      setTimeout(function(){
+      setLoadingProgress(8);
+      (function () {
       "use strict";
 
       var canvas = document.getElementById("scene");
@@ -255,6 +320,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.setTransform(dpr,0,0,dpr,0,0);
         focal=(portraitMobile?width*.82:Math.min(width,height)*1.04);
         render(performance.now()/1000);
+        if(!sceneRendered){
+          sceneRendered=true;loader.classList.add("has-scene");
+          setLoadingProgress(56);finishLoadingWhenReady();
+        }
       }
 
       function projectInto(x,y,z,out) {
@@ -2085,7 +2154,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           };
           request.onerror=function(){resolve(false);};request.send();
         })
-      ]).then(function(){prepareMapContours();return loadMapRegions();}).then(function(){update();});
+      ]).then(function(){prepareMapContours();return loadMapRegions();}).then(function(){
+        mapAssetsReady=true;setLoadingProgress(88);update();finishLoadingWhenReady();
+      },function(error){
+        console.error("Не удалось подготовить ресурсы карты энергосцены.",error);
+        mapAssetsReady=true;setLoadingProgress(88);update();finishLoadingWhenReady();
+      });
       function prepareMapContours(){
         if(!mapDocument)return;
         mapCountries=[];mapEntryCache=null;var lanes=[[],[],[]];
@@ -2410,6 +2484,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       if(motionQuery.addEventListener)motionQuery.addEventListener('change',motionChanged);
       else motionQuery.addListener(motionChanged);
       document.addEventListener("visibilitychange",visibilityChanged);addEventListener("scroll",update,{passive:true});addEventListener("resize",resize);resize();update();
+      })();
+      },0);
     })();
   </script>
 </body>
