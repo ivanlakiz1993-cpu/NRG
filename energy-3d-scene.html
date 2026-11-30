@@ -588,6 +588,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var isFactoryPortal=building.final&&detail&&y0<.1&&span>35&&Math.max(...tops)>15&&Math.abs(bottom[i][2]-bottom[j][2])<.001&&(Math.abs(bottom[i][2]-z)<.08||Math.abs(bottom[i][2]-(z-100))<.08);
             if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
               var windowStyle=building.final?2:building.variant%4;
+              var streetDoorEligible=!building.final&&[0,6,7].indexOf(building.variant)>=0;
+              var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
               var rows=Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
               var cols=Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
@@ -597,12 +599,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(building.final&&wy<6.5)continue;
                 var ax=bottom[i][0]+(bottom[j][0]-bottom[i][0])*t0,az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*t0;
                 var bx=bottom[i][0]+(bottom[j][0]-bottom[i][0])*t1,bz=bottom[i][2]+(bottom[j][2]-bottom[i][2])*t1;
+                var isStreetDoor=streetDoorEligible&&streetFacade&&row===0&&col===Math.floor(cols*.5)&&y0<2.1;
+                if(isStreetDoor){
+                  var centreX=(ax+bx)*.5,halfDoor=(bx-ax)*.31,doorBase=y0+.08,doorTop=Math.min(y0+3.15,Math.min(tops[i],tops[j])-.15);
+                  ax=centreX-halfDoor;bx=centreX+halfDoor;wy=doorBase;wh=doorTop-doorBase;
+                  az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*((col+.5)/cols);
+                  bz=az;
+                }
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
-                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,
+                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .1+windowRandom(lightSeed+8.7)*1.4,
-                  lightOn:building.final||windowRandom(lightSeed+12.4)>.3,
+                  lightOn:!isStreetDoor&&(building.final||windowRandom(lightSeed+12.4)>.3),
                   lightFlicker:false,lightOnset:-1});
               }
             }
@@ -1401,6 +1410,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             fillPolygon3D(points,building.final?'#000':rgb([65,65,65],face.normal[1]>0?.025:.04),null,smoothstep((grow-.55)/.4)*leave);
             face.windows.forEach(function(pane){
               var amount=smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25);
+              if(pane.door){
+                if(amount>.95)fillPolygon3D(pane.points,'#17191c',null,smoothstep((amount-.95)/.05)*leave);
+                return;
+              }
               // Light a complete window row together so two mullioned halves never disagree.
               var light=panePower(building,pane);
               var brightness=windowLightAmount(pane,light,lightNow,building.final);
@@ -1461,6 +1474,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var floor=points[0][1]/roofHeight;
               var amount=smoothstep((grow-.5-floor*.18)/.25);
               if(amount<=0)return;
+              if(pane.door){
+                if(amount>.95){
+                  var doorAlpha=fade*contourTransition*.72;
+                  var doorBottom=points[0].map((value,axis)=>(value+points[1][axis])*.5);
+                  var doorTop=points[3].map((value,axis)=>(value+points[2][axis])*.5);
+                  strokePath3D(closedPath(points),rgb(contourBase),doorAlpha,.85);
+                  strokePath3D([doorBottom,doorTop],rgb(contourBase),doorAlpha*.8,.7);
+                  var handleLeft=points[0].map((value,axis)=>value+(points[1][axis]-value)*.88+(points[3][axis]-value)*.48);
+                  var handleRight=points[0].map((value,axis)=>value+(points[1][axis]-value)*.94+(points[3][axis]-value)*.48);
+                  strokePath3D([handleLeft,handleRight],rgb(contourGlint),doorAlpha,.8);
+                }
+                return;
+              }
               var path=partialPath3D(closedPath(points),amount);
               if(path.length>1)windowFrames.push(path);
               if(amount>.95&&(pane.style===0||pane.style===3)){
@@ -2275,10 +2301,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
   </script>
 </body>
 </html>
-
-
-
-
 
 
 
