@@ -2052,6 +2052,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           pulseData.push(data);
         }
 
+        ctx.save();ctx.globalCompositeOperation='lighter';
+        for(var laneData=0;laneData<pulseData.length;laneData++){
+          var data=pulseData[laneData],beamColor=rgb(mixColor(wireColors[laneData],[220,245,255],.42));
+          stroke(data.line,beamColor,reveal*(lowQuality?.045:.055),lowQuality?4.5:6);
+          stroke(data.line,beamColor,reveal*(lowQuality?.1:.12),lowQuality?1.8:2.2);
+        }
+        ctx.restore();
+
         ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
         for(var layer=0;layer<3;layer++)for(var laneData=0;laneData<pulseData.length;laneData++){
           var data=pulseData[laneData];
