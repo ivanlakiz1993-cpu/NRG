@@ -24,8 +24,10 @@
       position: fixed; z-index: 5; inset: 0; display: grid; place-items: center;
       padding: 24px; color: #f1f5f8; background: #000;
       font: 500 14px/1.5 system-ui, sans-serif;
+      opacity: 0; visibility: hidden; pointer-events: none;
       transition: background-color .45s ease, opacity .45s ease, visibility .45s ease;
     }
+    body.loading-start .loader:not(.is-hidden) { opacity: 1; visibility: visible; pointer-events: auto; }
     .loader.has-scene { background: rgba(0,0,0,.42); }
     .loader.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
     .loader-panel { width: min(320px, 100%); text-align: center; }
@@ -87,10 +89,26 @@
       var loaderProgress=document.getElementById("loader-progress");
       var loaderPercent=document.getElementById("loader-percent");
       var loaderBar=loader.querySelector('[role="progressbar"]');
+      var showLoaderAtStart=window.scrollY<=24;
       var loadProgress=0,loadTarget=0,loaderProgressRaf=0,loaderHiddenScheduled=false;
       var sceneRendered=false,documentLoaded=document.readyState==="complete";
-      var mapAssetsReady=false,loaderFinishing=false;
+      var mapAssetsReady=false,loaderFinishing=!showLoaderAtStart;
+      if(showLoaderAtStart)document.body.classList.add("loading-start");
+      else loader.classList.add("is-hidden");
+      function skipInitialLoader(){
+        if(!showLoaderAtStart)return;
+        showLoaderAtStart=false;loaderFinishing=true;
+        if(loaderProgressRaf)cancelAnimationFrame(loaderProgressRaf);
+        loaderProgressRaf=0;
+        document.body.classList.remove("loading-start");
+        loader.classList.add("is-hidden");
+        window.dispatchEvent(new Event("scene-loader-finished"));
+      }
+      window.addEventListener("pageshow",function(){
+        if(window.scrollY>24)skipInitialLoader();
+      },{once:true});
       function setLoadingProgress(value){
+        if(!showLoaderAtStart)return;
         loadTarget=Math.max(loadTarget,Math.min(100,Math.round(value)));
         if(!loaderProgressRaf)loaderProgressRaf=requestAnimationFrame(animateLoadingProgress);
       }
@@ -109,17 +127,19 @@
           loaderHiddenScheduled=true;
           setTimeout(function(){
             loader.classList.add("is-hidden");
+            document.body.classList.remove("loading-start");
             window.dispatchEvent(new Event("scene-loader-finished"));
           },320);
         }
       }
       function finishLoadingWhenReady(){
-        if(!sceneRendered||!documentLoaded||!mapAssetsReady||loaderFinishing)return;
+        if(!showLoaderAtStart||!sceneRendered||!documentLoaded||!mapAssetsReady||loaderFinishing)return;
         loaderFinishing=true;
         setLoadingProgress(100);
       }
       window.addEventListener("load",function(){
-        documentLoaded=true;setLoadingProgress(72);finishLoadingWhenReady();
+        documentLoaded=true;
+        if(showLoaderAtStart){setLoadingProgress(72);finishLoadingWhenReady();}
       },{once:true});
       setTimeout(function(){
       setLoadingProgress(8);
@@ -2490,11 +2510,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(introStartTime)return;
         introStartTime=performance.now();
         introStartScrollY=scrollY;
-        sceneManuallyScrolled=scrollY>24;
-        introScrollDistance=scrollY<=24?innerHeight*.45:0;
+        sceneManuallyScrolled=!showLoaderAtStart||scrollY>24;
+        introScrollDistance=showLoaderAtStart&&scrollY<=24?innerHeight*.45:0;
         if(reduceMotion){
           introProgress=1;document.body.classList.add("scene-ready");
-          if(introScrollDistance>0)window.scrollTo(0,introStartScrollY+introScrollDistance);
         }
         update();
       }
@@ -2508,7 +2527,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           sceneTime+=elapsed/1000;
           updateSceneTarget();
           if(introProgress===1){
-            if(introScrollDistance>0&&!sceneManuallyScrolled)window.scrollTo(0,introStartScrollY+introScrollDistance);
             document.body.classList.add("scene-ready");
           }
         }
@@ -2529,17 +2547,16 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function updateSceneTarget(){
         var maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
-        var desiredY=scrollY;
-        if(introStartTime>0&&introProgress<1&&introScrollDistance>0&&!sceneManuallyScrolled)
-          desiredY=introStartScrollY+introScrollDistance*introProgress;
+        var introOffset=introStartTime>0&&introScrollDistance>0?
+          introScrollDistance*(introProgress<1?introProgress:1):0;
+        var desiredY=scrollY+introOffset;
         target=Math.min(1,Math.max(0,desiredY/maxScroll));
         if(desiredY>=maxScroll-2)target=1;
       }
       function update(){
         if(introStartTime>0&&introProgress<1&&Math.abs(scrollY-introStartScrollY)>2){
           sceneManuallyScrolled=true;introScrollDistance=0;introStartScrollY=scrollY;
-        }else if(introStartTime>0&&introProgress>=1&&
-          Math.abs(scrollY-introStartScrollY-introScrollDistance)>24)sceneManuallyScrolled=true;
+        }else if(scrollY>24)sceneManuallyScrolled=true;
         updateSceneTarget();
         document.body.classList.toggle("scene-scrolled",sceneManuallyScrolled);
         if(!document.hidden&&!raf)raf=requestAnimationFrame(tick);
@@ -2551,7 +2568,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function motionChanged(){reduceMotion=motionQuery.matches;update();}
       if(motionQuery.addEventListener)motionQuery.addEventListener('change',motionChanged);
       else motionQuery.addListener(motionChanged);
-      document.addEventListener("visibilitychange",visibilityChanged);addEventListener("scroll",update,{passive:true});addEventListener("resize",resize);resize();update();
+      document.addEventListener("visibilitychange",visibilityChanged);addEventListener("scroll",update,{passive:true});addEventListener("resize",resize);resize();
+      if(!showLoaderAtStart){
+        introProgress=1;introStartTime=performance.now();introStartScrollY=scrollY;
+        introScrollDistance=0;sceneManuallyScrolled=true;document.body.classList.add("scene-ready");
+      }
+      update();
       })();
       },0);
     })();
