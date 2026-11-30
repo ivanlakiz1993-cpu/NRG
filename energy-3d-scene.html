@@ -597,12 +597,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var isFactoryPortal=building.final&&detail&&y0<.1&&span>35&&Math.max(...tops)>15&&Math.abs(bottom[i][2]-bottom[j][2])<.001&&(Math.abs(bottom[i][2]-z)<.08||Math.abs(bottom[i][2]-(z-100))<.08);
             if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
               var windowStyle=building.final?2:building.variant%4;
+              var wideCylinderWindows=!building.final&&building.variant===4;
               var streetDoorEligible=!building.final&&building.blackBackground&&[0,6,7].indexOf(building.variant)>=0;
               var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
               var rows=Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
               var cols=Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
-                var inset=(windowStyle===1||windowStyle===3)?.12:windowStyle===2?.12:.16;
+                if(wideCylinderWindows&&i%2===1)continue;
+                var inset=wideCylinderWindows?-.18:(windowStyle===1||windowStyle===3)?.12:windowStyle===2?.12:.16;
                 var t0=(col+inset)/cols,t1=(col+1-inset)/cols;
                 var wy=y0+.6+row*(Math.min(tops[i],tops[j])-y0-.9)/rows,wh=(Math.min(tops[i],tops[j])-y0-.9)/rows*((windowStyle===1||windowStyle===3)?.82:windowStyle===2?.62:.72);
                 if(building.final&&wy<6.5)continue;
@@ -618,6 +620,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
                 windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor,
+                  glowStrength:wideCylinderWindows?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .1+windowRandom(lightSeed+8.7)*1.4,
                   lightOn:!isStreetDoor&&(building.final||windowRandom(lightSeed+12.4)>.3),
@@ -1339,7 +1342,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         windowGlowSprites.set(key,sprite);
         return sprite;
       }
-      function drawWindowLight(points,color,alpha,depthClipped,facePoints){
+      function drawWindowLight(points,color,alpha,depthClipped,facePoints,glowStrength=.55){
         var projected=projectedWindows.get(points);
         if(!projected){projected=points.map(p=>projectInto(...p,{}));projectedWindows.set(points,projected);}
         if(projected.some(p=>!p.visible))return;
@@ -1358,7 +1361,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             }
           }
           ctx.globalCompositeOperation='lighter';
-          ctx.globalAlpha=alpha*.55;
+          ctx.globalAlpha=alpha*glowStrength;
           var haloWidth=Math.max(18,(right-left)*1.56),haloHeight=Math.max(18,(bottom-top)*2.06);
           ctx.drawImage(windowGlowSprite(color),cx-haloWidth*.5,cy-haloHeight*.5,haloWidth,haloHeight);
           ctx.restore();
@@ -1429,7 +1432,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(brightness>0&&amount>.95){
                 var paneAlpha=brightness*smoothstep((amount-.95)/.05)*leave;
                 if(building.final)factoryWindows.push({points:pane.points,face:face.points,color:pane.lightColor,alpha:paneAlpha});
-                else if(windowVisible(pane.points))drawWindowLight(pane.points,pane.lightColor,paneAlpha,false,face.points);
+                else if(windowVisible(pane.points))drawWindowLight(pane.points,pane.lightColor,paneAlpha,false,face.points,pane.glowStrength);
               }
             });return;}
             // A travelling, continuous light band sweeps across the complete facade.
@@ -2310,5 +2313,4 @@ function sampleCurve(controlPoints, samplesPerLeg) {
   </script>
 </body>
 </html>
-
 
