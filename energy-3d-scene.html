@@ -1932,6 +1932,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         });
       }
       var lanes=[-1,0,1];
+      var introRibbonRange=null;
       function ribbonStart(i){
         var minimum=i-380;
         for(var k=i-88;k>minimum;k-=4){
@@ -1950,10 +1951,18 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         return minimum;
       }
       function buildRibbon(i,lane){
+        var introLocked=showLoaderAtStart&&!sceneManuallyScrolled;
+        if(introLocked&&!introRibbonRange){
+          var start=ribbonStart(i),maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+          var introRouteDistance=innerHeight*.45/maxScroll*(journeyEnd-sceneStart);
+          introRibbonRange={start:Math.floor(start/.65)*.65,end:Math.min(routeEnd,i+introRouteDistance+12)};
+        }
+        var cacheIndex=introLocked?-1:i,cacheView=introLocked?0:viewRevision;
         var cached=ribbonCache[lane+1];
-        if(cached&&cached.index===i&&cached.view===viewRevision)return cached.line;
+        if(cached&&cached.index===cacheIndex&&cached.view===cacheView)return cached.line;
         // All three conductors share the route samples, tangent and socket distances.
-        var lines=[[],[],[]],start=ribbonStart(i),sampleStart=Math.floor(start/.65)*.65,end=i+4;
+        var lines=[[],[],[]],start=introLocked?introRibbonRange.start:ribbonStart(i);
+        var sampleStart=introLocked?start:Math.floor(start/.65)*.65,end=introLocked?introRibbonRange.end:i+4;
         lines.forEach(function(line){line.routeStart=sampleStart;line.routeStep=.65;});
         for(var k=sampleStart;k<end;k+=.65){
           var v=at(k);v[1]=Math.max(.24,v[1]-2.76);
@@ -1984,7 +1993,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             lines[wire].push([v[0]+nx*lateral,v[1]+vertical,v[2]+nz*lateral]);
           }
         }
-        lines.forEach(function(line,wire){ribbonCache[wire]={index:i,view:viewRevision,line:line};});
+        lines.forEach(function(line,wire){ribbonCache[wire]={index:cacheIndex,view:cacheView,line:line};});
         return lines[lane+1];
       }
       function ribbonPoint(line,index){
@@ -2012,17 +2021,17 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var data={line:line,length:length,weight:weight,sections:sections,
             haloColor:rgb(color),coreColor:rgb(mixColor(color,[255,255,255],lowQuality?.78:.9)),pulses:[]};
           for(var pulse=0;pulse<2;pulse++){
-            var head=((phase+pulse*.5)%1)*length;
+            var pulsePhase=(phase+pulse*.5)%1;
+            var head=pulsePhase*length;
+            var pulseFade=smoothstep(Math.min(pulsePhase,1-pulsePhase)/.08);
             var sectionSamples=[];
             for(var section=0;section<sections;section++){
-              var from=head-tail+tail*section/sections;
-              var to=head-tail+tail*(section+1)/sections;
-              var samples=[],previousLap=Math.floor(from/length);
+              var from=Math.max(0,head-tail+tail*section/sections);
+              var to=Math.max(0,head-tail+tail*(section+1)/sections);
+              var samples=[];
               for(var sample=0;sample<=samplesPerSection;sample++){
-                var position=from+(to-from)*sample/samplesPerSection,lap=Math.floor(position/length);
-                if(sample&&lap!==previousLap)samples.push(null);
-                previousLap=lap;
-                var worldPoint=ribbonPoint(line,((position%length)+length)%length),projectedPoint;
+                var position=from+(to-from)*sample/samplesPerSection;
+                var worldPoint=ribbonPoint(line,position),projectedPoint;
                 if(screenSpace)projectedPoint={x:worldPoint[0],y:worldPoint[1],visible:true};
                 else{
                   projectedPoint=projectInto(worldPoint[0],worldPoint[1],worldPoint[2],{});
@@ -2033,7 +2042,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               }
               sectionSamples.push(samples);
             }
-            data.pulses.push({head:head,samples:sectionSamples});
+            data.pulses.push({head:head,fade:pulseFade,samples:sectionSamples});
           }
           data.bucketStyles=[];
           for(var bucket=0;bucket<4;bucket++){
@@ -2062,14 +2071,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 }
               }
               if(layer===0){
-                ctx.globalAlpha=style.fade*reveal*(lowQuality?.16:.13);ctx.strokeStyle=data.haloColor;
+                ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.16:.13);ctx.strokeStyle=data.haloColor;
                 ctx.lineWidth=(lowQuality?6:8)*data.weight;
               }else if(layer===1){
-                ctx.globalAlpha=style.fade*reveal*(lowQuality?.82:.74);
+                ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.82:.74);
                 ctx.strokeStyle=lowQuality?data.coreColor:style.tone;
                 ctx.lineWidth=(lowQuality?2:2.7)*data.weight;
               }else{
-                ctx.globalAlpha=style.hot*style.fade*.72*reveal;ctx.strokeStyle='rgb(255,255,255)';
+                ctx.globalAlpha=style.hot*style.fade*.72*reveal*data.pulses[pulseIndex].fade;ctx.strokeStyle='rgb(255,255,255)';
                 ctx.lineWidth=.85*data.weight;
               }
               ctx.stroke();
@@ -2087,7 +2096,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 projectedHead.visible=false;
             }
             if(projectedHead.visible){
-              ctx.globalAlpha=reveal;ctx.fillStyle='#fff';ctx.beginPath();
+              ctx.globalAlpha=reveal*data.pulses[pulseIndex].fade;ctx.fillStyle='#fff';ctx.beginPath();
               ctx.arc(projectedHead.x,projectedHead.y,Math.max(1.2,2*data.weight),0,Math.PI*2);ctx.fill();
             }
           }
@@ -2548,7 +2557,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function updateSceneTarget(){
         var maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
         var introOffset=introStartTime>0&&introScrollDistance>0?
-          introScrollDistance*smoothstep(Math.min(1,introProgress)):0;
+          introScrollDistance*(introProgress<1?introProgress:1):0;
         var desiredY=scrollY+introOffset;
         target=Math.min(1,Math.max(0,desiredY/maxScroll));
         if(desiredY>=maxScroll-2)target=1;
