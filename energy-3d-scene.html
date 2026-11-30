@@ -819,8 +819,20 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           // Curving campus: a broad capsule podium and a smaller offset oval upper wing.
           roundBox(-w*.64,w*.64,0,h*.43,0,-d,Math.min(d*.44,w*.35),true);
           roundBox(-w*.58,w*.16,h*.43,h*.86,-d*.15,-d+.4,Math.min(d*.32,w*.26),true);
-          roundBox(-w*.7,w*.69,1.35,1.6,.45,-1.8,.95,false);
           roundBox(-w*.27,w*.04,h*.86,h*.98,-d*.34,-d*.72,Math.min(d*.16,w*.12),false);
+          var doorwayHalf=Math.min(1.75,w*.16),doorwayBottom=.16,doorwayTop=4.9;
+          function doorwayPanel(left,right,bottom,top,front,color){
+            faces.push({points:[[x+left,bottom,z+front],[x+right,bottom,z+front],[x+right,top,z+front],[x+left,top,z+front]],
+              normal:[0,0,1],mid:[x+(left+right)*.5,(bottom+top)*.5,z+front],windows:[],fill:color,twoSided:true});
+          }
+          doorwayPanel(-doorwayHalf,doorwayHalf,doorwayBottom,doorwayTop,.16,'#101010');
+          doorwayPanel(-doorwayHalf-.28,-doorwayHalf,doorwayBottom,doorwayTop+.24,.2,'#555555');
+          doorwayPanel(doorwayHalf,doorwayHalf+.28,doorwayBottom,doorwayTop+.24,.2,'#555555');
+          doorwayPanel(-doorwayHalf-.28,doorwayHalf+.28,doorwayTop,doorwayTop+.24,.2,'#555555');
+          doorwayPanel(-doorwayHalf+.16,-.06,doorwayBottom+.12,doorwayTop-.12,.24,'#292929');
+          doorwayPanel(.06,doorwayHalf-.16,doorwayBottom+.12,doorwayTop-.12,.24,'#292929');
+          doorwayPanel(-.2,-.12,2.25,2.48,.29,'#d7c89f');
+          doorwayPanel(.12,.2,2.25,2.48,.29,'#d7c89f');
         }
         var litPanes=faces.flatMap(face=>face.windows).filter(pane=>pane.lightOn);
         if(litPanes.length){
@@ -1433,7 +1445,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(points.length<3)return;
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){ctx.save();ctx.globalAlpha=smoothstep((grow-.35)/.4);maskArchitecture(points);ctx.restore();
-            fillPolygon3D(points,building.final?'#000':rgb([65,65,65],face.normal[1]>0?.025:.04),null,smoothstep((grow-.55)/.4)*leave);
+            fillPolygon3D(points,face.fill||(building.final?'#000':rgb([65,65,65],face.normal[1]>0?.025:.04)),null,smoothstep((grow-.55)/.4)*leave);
             face.windows.forEach(function(pane){
               var amount=smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25);
               // Light a complete window row together so two mullioned halves never disagree.
