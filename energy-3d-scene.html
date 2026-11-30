@@ -2054,9 +2054,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
 
         ctx.save();ctx.globalCompositeOperation='lighter';
         for(var laneData=0;laneData<pulseData.length;laneData++){
-          var data=pulseData[laneData],beamColor=rgb(mixColor(wireColors[laneData],[220,245,255],.42));
-          stroke(data.line,beamColor,reveal*(lowQuality?.045:.055),lowQuality?4.5:6);
-          stroke(data.line,beamColor,reveal*(lowQuality?.1:.12),lowQuality?1.8:2.2);
+          var data=pulseData[laneData],beamColor=rgb(mixColor(wireColors[laneData],[235,248,255],.62));
+          stroke(data.line,beamColor,reveal*(lowQuality?.08:.1),lowQuality?5:6.5);
+          stroke(data.line,beamColor,reveal*(lowQuality?.16:.19),lowQuality?2:2.4);
         }
         ctx.restore();
 
@@ -2079,14 +2079,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 }
               }
               if(layer===0){
-                ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.16:.13);ctx.strokeStyle=data.haloColor;
+                ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.24:.22);ctx.strokeStyle=data.haloColor;
                 ctx.lineWidth=(lowQuality?6:8)*data.weight;
               }else if(layer===1){
-                ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.82:.74);
+                ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.9:.84);
                 ctx.strokeStyle=lowQuality?data.coreColor:style.tone;
                 ctx.lineWidth=(lowQuality?2:2.7)*data.weight;
               }else{
-                ctx.globalAlpha=style.hot*style.fade*.72*reveal*data.pulses[pulseIndex].fade;ctx.strokeStyle='rgb(255,255,255)';
+                ctx.globalAlpha=style.hot*style.fade*.86*reveal*data.pulses[pulseIndex].fade;ctx.strokeStyle='rgb(255,255,255)';
                 ctx.lineWidth=.85*data.weight;
               }
               ctx.stroke();
