@@ -601,8 +601,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var streetDoorEligible=!building.final&&building.blackBackground&&[0,6,7].indexOf(building.variant)>=0;
               var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
               var rows=Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
-              var verticalWindowStyle=windowStyle===1||windowStyle===3;
-              var cols=Math.max(1,Math.floor(span/(windowStyle===2?6.2:verticalWindowStyle?8.2:3.6)));
+              var cols=Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
                 if(wideCylinderWindows&&i%2===1)continue;
                 var inset=wideCylinderWindows?-.18:(windowStyle===1||windowStyle===3)?.12:windowStyle===2?.12:.16;
@@ -618,7 +617,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*((col+.5)/cols);
                   bz=az;
                 }
-                if(!isStreetDoor&&wh/Math.max(.01,Math.hypot(bx-ax,bz-az))>2.5)continue;
+                if(!isStreetDoor&&wh/Math.max(.01,Math.hypot(bx-ax,bz-az))>1.5)continue;
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
                 windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor,
@@ -1467,7 +1466,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(adjacent&&adjacent.normal.reduce((sum,n,j)=>sum+n*([cameraX,cameraY,cameraZ][j]-adjacent.mid[j]),0)>0)continue;
                 var a=points[edge],b=points[(edge+1)%points.length];
                 var vertical=Math.abs(a[1]-b[1])>.12;
-                if(!vertical&&face.curvedEdges&&(face.curvedEdges[1]||face.curvedEdges[3]))continue;
                 if(vertical&&a[1]>b[1]){var swap=a;a=b;b=swap}
                 var low=Math.min(a[1],b[1])/roofHeight;
                 var begin=vertical?.13+low*.22:(low<.02?0:.4+low*.13);
