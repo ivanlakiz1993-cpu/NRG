@@ -607,6 +607,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 var cellWidth=span/cols,edgeInset=Math.max(inset*cellWidth,.55);
                 if(cellWidth<=edgeInset*2+.5)continue;
                 var t0=(col*cellWidth+edgeInset)/span,t1=((col+1)*cellWidth-edgeInset)/span;
+                if(building.variant===9){
+                  var facadeXSpan=bottom[j][0]-bottom[i][0];
+                  if(Math.abs(facadeXSpan)>3){
+                    var shiftT=-3.2/facadeXSpan;
+                    shiftT=Math.max(-t0+.01,Math.min(1-t1-.01,shiftT));
+                    t0+=shiftT;t1+=shiftT;
+                  }
+                }
                 var rowHeight=usableHeight/rows;
                 var wy=y0+verticalInset+row*rowHeight,wh=rowHeight*(windowStyle===1?.78:windowStyle===2?.42:.58);
                 if(building.final&&wy<6.5)continue;
@@ -806,7 +814,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           prism(cornerFootprint,0,h*.9,true);
           var crown=cornerFootprint.map(function(p){return [p[0]*.91,p[1]*.91];});
           prism(crown,h*.9,h+1.4,false);
-          var doorLeft=-w*.2,doorRight=doorLeft+3.8,doorFront=.82,doorWall=.5,doorBottom=.12,doorTop=4.6;
+          var doorLeft=-w*.2-3.2,doorRight=doorLeft+3.8,doorFront=.82,doorWall=.5,doorBottom=.12,doorTop=4.6;
           prism([[doorLeft,doorFront],[doorRight,doorFront],[doorRight,doorWall],[doorLeft,doorWall]],doorBottom,doorTop,false);
           prism([[doorLeft-.22,doorFront+.035],[doorLeft,doorFront+.035],[doorLeft,doorWall],[doorLeft-.22,doorWall]],doorBottom,doorTop+.16,false);
           prism([[doorRight,doorFront+.035],[doorRight+.22,doorFront+.035],[doorRight+.22,doorWall],[doorRight,doorWall]],doorBottom,doorTop+.16,false);
