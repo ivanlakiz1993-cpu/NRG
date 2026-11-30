@@ -2005,15 +2005,17 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var reveal=smoothstep(scrollProgress/.025);
         if(reveal<=0)return;
         var stroke=screenSpace?strokeScreenPath:strokePath3D;
+        var energyColors=[[0,158,235],[100,91,235],[145,205,35]];
         var speeds=[.23,.19,.21],offsets=[.08,.47,.76];
         var lowQuality=quality==="low",pulseData=[];
         for(var lane=0;lane<ribbons.length;lane++){
           var line=ribbons[lane];
           if(line.length<2)continue;
           var conductorWeight=(width<700?.78:1)*(lane===0?1.2:lane===1?.82:.9);
-          stroke(line,rgb(mixColor(wireColors[lane],[235,246,255],.82)),
-            (.48+(lane===0?.04:0))*reveal,1.55*conductorWeight);
-          var color=wireColors[lane],length=line.length-1;
+          var color=energyColors[lane];
+          stroke(line,rgb(mixColor(color,[225,244,255],.28)),
+            (.68+(lane===0?.04:0))*reveal,1.55*conductorWeight);
+          var length=line.length-1;
           var weight=(width<700?.78:1)*(lane===0?1.2:lane===1?.82:.9);
           var phase=reduceMotion?offsets[lane]:((time*speeds[lane]+offsets[lane])%1+1)%1;
           var tail=lowQuality?Math.min(length*.18,18):length*.72;
@@ -2054,7 +2056,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
 
         ctx.save();ctx.globalCompositeOperation='lighter';
         for(var laneData=0;laneData<pulseData.length;laneData++){
-          var data=pulseData[laneData],beamColor=rgb(mixColor(wireColors[laneData],[235,248,255],.62));
+          var data=pulseData[laneData],beamColor=rgb(mixColor(energyColors[laneData],[235,248,255],.28));
           stroke(data.line,beamColor,reveal*(lowQuality?.08:.1),lowQuality?5:6.5);
           stroke(data.line,beamColor,reveal*(lowQuality?.16:.19),lowQuality?2:2.4);
         }
