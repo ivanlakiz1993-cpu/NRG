@@ -36,12 +36,30 @@
     }
     .loader-percent { display: block; margin-top: 10px; color: #c6d1da; font-variant-numeric: tabular-nums; }
     .loader[hidden] { display: none; }
+    .scroll-hint {
+      position: fixed; z-index: 3; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
+      display: grid; gap: 0; justify-items: center; width: 36px; height: 36px;
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transform: translate(-50%, 0); transition: opacity .35s ease, visibility .35s ease;
+      filter: drop-shadow(0 0 5px rgba(75,180,255,.55));
+    }
+    .scroll-hint span {
+      width: 13px; height: 13px; margin-top: -5px;
+      border-right: 2px solid rgba(235,246,255,.8);
+      border-bottom: 2px solid rgba(235,246,255,.8);
+      transform: rotate(45deg);
+    }
+    body.scene-ready:not(.scene-scrolled) .scroll-hint { opacity: .8; visibility: visible; animation: scroll-hint-bob 1.5s ease-in-out infinite; }
+    @keyframes scroll-hint-bob {
+      0%, 100% { translate: 0 0; }
+      50% { translate: 0 6px; }
+    }
     @media (max-width: 700px) {
       .screen { min-height: 0; }
       .flight { height: calc(100svh + 2140svh * var(--journey-span, 1)); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .loader, .loader-progress { transition-duration: 0s; }
+      .loader, .loader-progress, .scroll-hint { transition-duration: 0s; animation: none !important; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
@@ -62,6 +80,7 @@
       <canvas id="scene" aria-label="Три электрических потока поднимаются над плотиной и плавно прорисовывают границы регионов на карте России"></canvas>
     </div>
   </main>
+  <div class="scroll-hint" aria-hidden="true"><span></span><span></span></div>
   <script>
     (function () {
       var loader=document.getElementById("scene-loader");
@@ -88,7 +107,10 @@
         if(loadProgress<loadTarget)loaderProgressRaf=requestAnimationFrame(animateLoadingProgress);
         else if(loaderFinishing&&loadProgress===100&&!loaderHiddenScheduled){
           loaderHiddenScheduled=true;
-          setTimeout(function(){loader.classList.add("is-hidden");},320);
+          setTimeout(function(){
+            loader.classList.add("is-hidden");
+            window.dispatchEvent(new Event("scene-loader-finished"));
+          },320);
         }
       }
       function finishLoadingWhenReady(){
@@ -112,6 +134,7 @@
       var portraitMobile=false;
       var focal = 600;
       var scrollProgress = 0;
+      var introProgress=0,introStartTime=0,introDuration=2600;
       var cameraZ = 18;
       var cameraX = 0;
       var cameraY = 2.6;
@@ -1280,7 +1303,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var distance=building.routeIndex===undefined?head[2]-building.z:building.routeIndex-currentRouteIndex;
         var stagger=building.side===1?3.2:0;
         var rise=smoothstep((38-distance-stagger)/17);
-        return smoothstep(scrollProgress/.035)*rise;
+        return smoothstep(Math.max(scrollProgress/.035,introProgress))*rise;
       }
       function buildingLeave(building,ahead){
         if(building.final)return 1;
@@ -1939,7 +1962,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       var wireColors=[[0,117,190],[40,53,130],[118,183,42]];
       function drawInnerCurrent(ribbons,time,screenSpace){
-        var reveal=smoothstep(scrollProgress/.025);
+        var reveal=smoothstep(Math.max(scrollProgress/.025,introProgress));
         if(reveal<=0)return;
         var stroke=screenSpace?strokeScreenPath:strokePath3D;
         var speeds=[.23,.19,.21],offsets=[.08,.47,.76];
@@ -2061,7 +2084,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         crossingParticles.set(key,particle);return particle;
       }
       function drawCrossingSparks(ribbons,time){
-        if(reduceMotion||scrollProgress<.015)return;
+        if(reduceMotion||Math.max(scrollProgress,introProgress)<.015)return;
         if(currentRouteIndex<lastSparkRouteIndex-20){
           crossingFlashes.clear();crossingCandidates=[];crossingCandidateRibbons=[];
           crossingParticles.forEach(function(particle){crossingSparkPool.push(particle);});
@@ -2452,14 +2475,29 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function render(time) { draw(time); }
 
       var target=0,raf=0,lastTick=0,settleUntil=0;
+      function startSceneIntro(){
+        if(introStartTime)return;
+        introStartTime=performance.now();
+        if(reduceMotion){
+          introProgress=1;document.body.classList.add("scene-ready");
+        }
+        update();
+      }
+      window.addEventListener("scene-loader-finished",startSceneIntro,{once:true});
       function tick(timestamp){
         raf=0;if(document.hidden){lastTick=0;return;}
         var elapsed=lastTick?Math.min(100,timestamp-lastTick):1000/60;lastTick=timestamp;
+        var introActive=introStartTime>0&&introProgress<1;
+        if(introActive){
+          introProgress=Math.min(1,(timestamp-introStartTime)/introDuration);
+          sceneTime+=elapsed/1000;
+          if(introProgress===1)document.body.classList.add("scene-ready");
+        }
         var beforeScroll=scrollProgress;
         scrollProgress+=(target-scrollProgress)*(reduceMotion?1:1-Math.pow(.86,elapsed/(1000/60)));
         if(Math.abs(target-scrollProgress)<.0001)scrollProgress=target;
         if(!reduceMotion&&Math.abs(scrollProgress-beforeScroll)>0.00001){
-          sceneTime+=elapsed/1000;
+          if(!introActive)sceneTime+=elapsed/1000;
           settleUntil=timestamp+1800;
         }
         if(timestamp-lastRenderTime>=frameInterval||reduceMotion){
@@ -2467,13 +2505,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           draw();
         }
         var inMap=sceneStart+scrollProgress*(journeyEnd-sceneStart)>mapEntryIndex;
-        if(target!==scrollProgress||(!reduceMotion&&timestamp<settleUntil)||(!reduceMotion&&inMap&&mapBurnProgress<1))raf=requestAnimationFrame(tick);
+        if((introStartTime>0&&introProgress<1)||target!==scrollProgress||(!reduceMotion&&timestamp<settleUntil)||(!reduceMotion&&inMap&&mapBurnProgress<1))raf=requestAnimationFrame(tick);
         else lastTick=0;
       }
       function update(){
         var maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
         target=Math.min(1,Math.max(0,scrollY/maxScroll));
         if(scrollY>=maxScroll-2)target=1;
+        document.body.classList.toggle("scene-scrolled",scrollY>24);
         if(!document.hidden&&!raf)raf=requestAnimationFrame(tick);
       }
       function visibilityChanged(){
