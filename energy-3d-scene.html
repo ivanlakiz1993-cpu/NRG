@@ -2011,8 +2011,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var line=ribbons[lane];
           if(line.length<2)continue;
           var conductorWeight=(width<700?.78:1)*(lane===0?1.2:lane===1?.82:.9);
-          stroke(line,rgb(mixColor(wireColors[lane],[210,225,245],.58)),
-            (.27+(lane===0?.03:0))*reveal,1.35*conductorWeight);
+          stroke(line,rgb(mixColor(wireColors[lane],[235,246,255],.82)),
+            (.48+(lane===0?.04:0))*reveal,1.55*conductorWeight);
           var color=wireColors[lane],length=line.length-1;
           var weight=(width<700?.78:1)*(lane===0?1.2:lane===1?.82:.9);
           var phase=reduceMotion?offsets[lane]:((time*speeds[lane]+offsets[lane])%1+1)%1;
