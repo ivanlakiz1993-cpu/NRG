@@ -245,7 +245,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         quality=(mobile||cores<=4||limitedConnection)?"low":"high";
         frameInterval=quality==="low"?1000/30:1000/60;
         portraitMobile=window.innerWidth<600&&window.innerHeight>window.innerWidth*1.2;
-        dpr=Math.min(window.devicePixelRatio||1,quality==="low"?1.25:2);
+        dpr=Math.min(window.devicePixelRatio||1,mobile?1:1.5);
         var pixelBudget=quality==="low"?2200000:4200000;
         dpr=Math.min(dpr,Math.sqrt(pixelBudget/(width*height)));
         dpr=Math.max(.75,dpr);
@@ -430,7 +430,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();
         ctx.globalAlpha=alpha; ctx.strokeStyle=color; ctx.lineWidth=lineWidth;
         ctx.lineCap="round"; ctx.lineJoin="round";
-        ctx.shadowColor=color; ctx.shadowBlur=18;
         ctx.beginPath();
         var open=false;
         for(var i=Math.max(0,start);i<=Math.min(points.length-1,end);i++) {
@@ -1293,6 +1292,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function windowVisible(points){
         var data=geometryData(points);
         if(data.visibilityKey===depthKey)return data.visible;
+        var projected=projectedWindow(points);
+        if(!projected.onScreen){data.visible=false;data.visibilityKey=depthKey;return false;}
         var centre=data.centre||(data.centre=points.reduce((sum,p)=>sum.map((v,i)=>v+p[i]/points.length),[0,0,0]));
         data.visible=points.concat([centre]).every(function(p){var q=projectInto(...p,{});return q.visible&&visibleAt(q.x,q.y,1/q.depth);});
         data.visibilityKey=depthKey;return data.visible;
@@ -1315,6 +1316,25 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         return pane.lightOpacity*smoothstep(elapsed/(.05+.05*windowRandom(pane.lightDelay)));
       }
       var windowGlowSprites=new Map();
+      function projectedWindow(points){
+        var projected=projectedWindows.get(points);
+        if(projected)return projected;
+        var vertices=points.map(p=>projectInto(...p,{}));
+        if(vertices.some(p=>!p.visible)){
+          projected={vertices:vertices,onScreen:false};
+          projectedWindows.set(points,projected);return projected;
+        }
+        var left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+        for(var i=0;i<vertices.length;i++){
+          var p=vertices[i];left=Math.min(left,p.x);right=Math.max(right,p.x);
+          top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
+        }
+        var haloWidth=Math.max(18,(right-left)*1.56),haloHeight=Math.max(18,(bottom-top)*2.06);
+        projected={vertices:vertices,left:left,right:right,top:top,bottom:bottom,
+          cx:(left+right)*.5,cy:top+(bottom-top)*.38,haloWidth:haloWidth,haloHeight:haloHeight,
+          onScreen:right+haloWidth*.5>=0&&left-haloWidth*.5<=width&&bottom+haloHeight*.5>=0&&top-haloHeight*.5<=height};
+        projectedWindows.set(points,projected);return projected;
+      }
       function windowGlowSprite(color){
         var key=color.join(","),sprite=windowGlowSprites.get(key);
         if(sprite)return sprite;
@@ -1328,46 +1348,45 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         windowGlowSprites.set(key,sprite);
         return sprite;
       }
-      function drawWindowLight(points,color,alpha,depthClipped,facePoints,glowStrength=.55){
-        var projected=projectedWindows.get(points);
-        if(!projected){projected=points.map(p=>projectInto(...p,{}));projectedWindows.set(points,projected);}
-        if(projected.some(p=>!p.visible))return;
-        var xs=projected.map(p=>p.x),ys=projected.map(p=>p.y);
-        var left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
-        var cx=(left+right)*.5,cy=top+(bottom-top)*.38;
-        // Draw the diffuse halo on the wall itself, behind the bright window pane.
-        if(right-left>8&&bottom-top>7){
-          ctx.save();
-          if(facePoints){
-            var facade=projectedPolygon(facePoints);
-            if(facade.length>=3){
-              ctx.beginPath();ctx.moveTo(facade[0].x,facade[0].y);
-              for(var corner=1;corner<facade.length;corner++)ctx.lineTo(facade[corner].x,facade[corner].y);
-              ctx.closePath();ctx.clip();
-            }
-          }
-          ctx.globalCompositeOperation='lighter';
-          ctx.globalAlpha=alpha*glowStrength;
-          var haloWidth=Math.max(18,(right-left)*1.56),haloHeight=Math.max(18,(bottom-top)*2.06);
-          ctx.drawImage(windowGlowSprite(color),cx-haloWidth*.5,cy-haloHeight*.5,haloWidth,haloHeight);
-          ctx.restore();
+      function drawWindowGlows(facePoints,windows){
+        if(!windows.length)return;
+        var facade=facePoints&&projectedPolygon(facePoints);
+        if(facade&&(!polygonOnScreen(facade,2)||facade.length<3))return;
+        ctx.save();
+        if(facade){
+          ctx.beginPath();ctx.moveTo(facade[0].x,facade[0].y);
+          for(var corner=1;corner<facade.length;corner++)ctx.lineTo(facade[corner].x,facade[corner].y);
+          ctx.closePath();ctx.clip();
         }
+        ctx.globalCompositeOperation='lighter';
+        for(var i=0;i<windows.length;i++){
+          var window=windows[i],bounds=projectedWindow(window.points);
+          if(!bounds.onScreen||bounds.right-bounds.left<=8||bounds.bottom-bounds.top<=7)continue;
+          ctx.globalAlpha=window.alpha*window.glowStrength;
+          var x=Math.round(bounds.cx-bounds.haloWidth*.5),y=Math.round(bounds.cy-bounds.haloHeight*.5);
+          var w=Math.max(1,Math.round(bounds.haloWidth)),h=Math.max(1,Math.round(bounds.haloHeight));
+          ctx.drawImage(windowGlowSprite(window.color),x,y,w,h);
+        }
+        ctx.restore();
+      }
+      function drawWindowLight(points,color,alpha,depthClipped,facePoints,glowStrength=.55,glowAlreadyDrawn=false){
+        var projected=projectedWindow(points);
+        if(projected.vertices.some(p=>!p.visible)||!projected.onScreen)return;
+        if(!glowAlreadyDrawn)drawWindowGlows(facePoints,[{points:points,color:color,alpha:alpha,glowStrength:glowStrength}]);
         var paneColor=rgb(mixColor(color,[255,255,255],.18));
         if(depthClipped)fillSurface3D(points,paneColor,alpha);
         else fillPolygon3D(points,paneColor,null,alpha);
         // A small lit sill gives the opening depth without a heavy window frame.
         strokePath3D(panePaths(points).sill,rgb(mixColor(color,[255,255,255],.48)),alpha*.48,1.05);
-        if(depthClipped&&right-left>12){
-          ctx.save();ctx.shadowColor=rgb(color,.35);ctx.shadowBlur=9;
+        if(depthClipped&&projected.right-projected.left>12){
           strokePath3D(closedPath(points),rgb(color),alpha*.12,1.5);
-          ctx.restore();
         }
       }
       function drawStreetscape(head){
         var time=reduceMotion?0:performance.now()*.00035;
         var lightNow=performance.now();
         var insideFactory=cameraX>84&&cameraX<184&&cameraZ>-214&&cameraZ<-163;
-        var queue=[],active=[],factoryWindows=[],shimmerColors=new Map();
+        var queue=[],active=[],factoryWindows=[];
         function faceDepth(face){return (face.mid[0]-cameraX)*cameraForward[0]+(face.mid[1]-cameraY)*cameraForward[1]+(face.mid[2]-cameraZ)*cameraForward[2]}
         function panePower(building,pane){
           var data=geometryData(pane.points);
@@ -1406,6 +1425,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){ctx.save();ctx.globalAlpha=smoothstep((grow-.35)/.4);maskArchitecture(points);ctx.restore();
             fillPolygon3D(points,building.final?'#000':rgb([65,65,65],face.normal[1]>0?.025:.04),null,smoothstep((grow-.55)/.4)*leave);
+            var litWindows=[];
             face.windows.forEach(function(pane){
               var amount=smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25);
               if(pane.door){
@@ -1417,29 +1437,40 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var brightness=windowLightAmount(pane,light,lightNow,building.final);
               if(brightness>0&&amount>.95){
                 var paneAlpha=brightness*smoothstep((amount-.95)/.05)*leave;
-                if(building.final)factoryWindows.push({points:pane.points,face:face.points,color:pane.lightColor,alpha:paneAlpha});
-                else if(windowVisible(pane.points))drawWindowLight(pane.points,pane.lightColor,paneAlpha,false,face.points,pane.glowStrength);
+                if(windowVisible(pane.points)){
+                  var lit={points:pane.points,face:face.points,color:pane.lightColor,alpha:paneAlpha,glowStrength:pane.glowStrength||.55};
+                  if(building.final)factoryWindows.push(lit);
+                  else litWindows.push(lit);
+                }
               }
-            });return;}
+            });
+            if(litWindows.length){
+              drawWindowGlows(points,litWindows);
+              litWindows.forEach(function(pane){
+                drawWindowLight(pane.points,pane.color,pane.alpha,false,pane.face,pane.glowStrength,true);
+              });
+            }
+            return;}
             // A travelling, continuous light band sweeps across the complete facade.
             // Its phase never resets: scrolling adds motion without a blinking loop seam.
             var screenX=projected.reduce((n,p)=>n+p.x,0)/projected.length;
             var screenY=projected.reduce((n,p)=>n+p.y,0)/projected.length;
             var span=Math.max(60,...projected.map(p=>Math.abs(p.x-screenX)),...projected.map(p=>Math.abs(p.y-screenY)))*1.4;
-            var gradient=ctx.createLinearGradient(screenX-span,screenY+span*.3,screenX+span,screenY-span*.3);
-            var neutralBase=contourBase;
-            var neutralGlint=contourGlint;
             var phase=reduceMotion?.25:time*.42+building.seed*.11+scrollProgress*1.7;
-            var stops=shimmerColors.get(building);
-            if(!stops){
-              stops=[];
+            var gradientX=Math.round(screenX/24)*24,gradientY=Math.round(screenY/24)*24;
+            var gradientSpan=Math.max(60,Math.round(span/24)*24),gradientPhase=Math.round(phase*24)/24;
+            var gradientKey=[gradientX,gradientY,gradientSpan,gradientPhase,contourBase.join(","),contourGlint.join(",")].join("|");
+            var shimmer=face.shimmerGradient;
+            if(!shimmer||shimmer.key!==gradientKey){
+              var gradient=ctx.createLinearGradient(gradientX-gradientSpan,gradientY+gradientSpan*.3,
+                gradientX+gradientSpan,gradientY-gradientSpan*.3);
               for(var band=0;band<=36;band++){
-                var t=band/36,wave=Math.pow(.5+.5*Math.cos((t*1.35-phase)*Math.PI*2),9);
-                stops.push(rgb(mixColor(neutralBase,neutralGlint,wave)));
+                var t=band/36,wave=Math.pow(.5+.5*Math.cos((t*1.35-gradientPhase)*Math.PI*2),9);
+                gradient.addColorStop(t,rgb(mixColor(contourBase,contourGlint,wave)));
               }
-              shimmerColors.set(building,stops);
+              shimmer={key:gradientKey,gradient:gradient};face.shimmerGradient=shimmer;
             }
-            for(var band=0;band<=36;band++)gradient.addColorStop(band/36,stops[band]);
+            var gradient=shimmer.gradient;
             ctx.save();ctx.globalCompositeOperation='source-over';
             // Trace ground-level edges first, then uprights, then roof lines.
             var buildingEdges=face.edgesView===viewRevision&&face.edgesGrow===grow?face.visibleEdges:null;
@@ -1500,9 +1531,16 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             strokePaths3D(windowMullions,gradient,fade*.55,.4);
             ctx.restore();
         });
-        // Glazing is clipped at construction, then depth-tested per visible pixel.
+        // Clip each facade's diffuse window glow once, then depth-test the panes.
+        var factoryGlowBatches=new Map();
         factoryWindows.forEach(function(pane){
-          drawWindowLight(pane.points,pane.color,pane.alpha,true,pane.face);
+          var batch=factoryGlowBatches.get(pane.face);
+          if(!batch){batch=[];factoryGlowBatches.set(pane.face,batch);}
+          batch.push(pane);
+        });
+        factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
+        factoryWindows.forEach(function(pane){
+          drawWindowLight(pane.points,pane.color,pane.alpha,true,pane.face,pane.glowStrength,true);
           strokePath3D(closedPath(pane.points),rgb(contourBase),.85,.7);
           strokePath3D(panePaths(pane.points).mullions[0],rgb(contourBase),.65,.65);
         });
@@ -1836,33 +1874,30 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(reveal<=0)return;
         var stroke=screenSpace?strokeScreenPath:strokePath3D;
         var speeds=[.23,.19,.21],offsets=[.08,.47,.76];
-        ribbons.forEach(function(line,lane){
-          if(line.length<2)return;
+        var lowQuality=quality==="low",pulseData=[];
+        for(var lane=0;lane<ribbons.length;lane++){
+          var line=ribbons[lane];
+          if(line.length<2)continue;
+          var conductorWeight=(width<700?.78:1)*(lane===0?1.2:lane===1?.82:.9);
+          stroke(line,rgb(mixColor(wireColors[lane],[210,225,245],.45)),
+            (.19+(lane===0?.03:0))*reveal,1.35*conductorWeight);
           var color=wireColors[lane],length=line.length-1;
           var weight=(width<700?.78:1)*(lane===0?1.2:lane===1?.82:.9);
-          // A faint conductor remains visible when its energy pulse has passed.
-          stroke(line,rgb(mixColor(color,[210,225,245],.45)),(.19+(lane===0?.03:0))*reveal,1.35*weight);
           var phase=reduceMotion?offsets[lane]:((time*speeds[lane]+offsets[lane])%1+1)%1;
-          var lowQuality=quality==="low",tail=lowQuality?Math.min(length*.18,18):length*.72;
+          var tail=lowQuality?Math.min(length*.18,18):length*.72;
           var sections=lowQuality?3:10,samplesPerSection=lowQuality?4:6;
-          var haloColor=rgb(color),coreColor=rgb(mixColor(color,[255,255,255],lowQuality?.78:.9));
-          ctx.save();
-          ctx.globalCompositeOperation='lighter';
-          ctx.lineCap='round';ctx.lineJoin='round';
+          var data={line:line,length:length,weight:weight,sections:sections,
+            haloColor:rgb(color),coreColor:rgb(mixColor(color,[255,255,255],lowQuality?.78:.9)),pulses:[]};
           for(var pulse=0;pulse<2;pulse++){
             var head=((phase+pulse*.5)%1)*length;
+            var sectionSamples=[];
             for(var section=0;section<sections;section++){
               var from=head-tail+tail*section/sections;
               var to=head-tail+tail*(section+1)/sections;
-              var t=(section+.5)/sections;
-              var fade=.1+.9*t*t*(3-2*t);
-              var hot=smoothstep((t-.72)/.28);
-              var tone=rgb(mixColor(color,[250,253,255],hot*.9));
-              var pathOpen=false,previousLap=Math.floor(from/length);
-              ctx.beginPath();
+              var samples=[],previousLap=Math.floor(from/length);
               for(var sample=0;sample<=samplesPerSection;sample++){
                 var position=from+(to-from)*sample/samplesPerSection,lap=Math.floor(position/length);
-                if(sample&&lap!==previousLap)pathOpen=false;
+                if(sample&&lap!==previousLap)samples.push(null);
                 previousLap=lap;
                 var worldPoint=ribbonPoint(line,((position%length)+length)%length),projectedPoint;
                 if(screenSpace)projectedPoint={x:worldPoint[0],y:worldPoint[1],visible:true};
@@ -1871,21 +1906,57 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   if(projectedPoint.visible&&!visibleAt(projectedPoint.x,projectedPoint.y,1/projectedPoint.depth))
                     projectedPoint.visible=false;
                 }
-                if(!projectedPoint.visible){pathOpen=false;continue;}
-                if(pathOpen)ctx.lineTo(projectedPoint.x,projectedPoint.y);
-                else{ctx.moveTo(projectedPoint.x,projectedPoint.y);pathOpen=true;}
+                samples.push(projectedPoint.visible?[projectedPoint.x,projectedPoint.y]:null);
               }
-              var alpha=fade*reveal*(lowQuality?.82:.74);
-              ctx.globalAlpha=alpha*(lowQuality?.2:.16);ctx.strokeStyle=haloColor;
-              ctx.lineWidth=(lowQuality?6:8)*weight;ctx.shadowColor=haloColor;ctx.shadowBlur=lowQuality?0:(width<700?9:10);ctx.stroke();
-              ctx.globalAlpha=alpha;ctx.strokeStyle=lowQuality?coreColor:tone;ctx.lineWidth=(lowQuality?2:2.7)*weight;
-              ctx.shadowBlur=lowQuality?0:7;ctx.stroke();
-              if(!lowQuality&&hot>0){
-                ctx.globalAlpha=hot*fade*.72*reveal;ctx.strokeStyle='rgb(255,255,255)';
-                ctx.lineWidth=.85*weight;ctx.shadowBlur=0;ctx.stroke();
-              }
+              sectionSamples.push(samples);
             }
-            var headPoint=ribbonPoint(line,head%length),projectedHead;
+            data.pulses.push({head:head,samples:sectionSamples});
+          }
+          data.bucketStyles=[];
+          for(var bucket=0;bucket<4;bucket++){
+            var t=(bucket+.5)/4,fade=.1+.9*t*t*(3-2*t),hot=smoothstep((t-.72)/.28);
+            data.bucketStyles.push({fade:fade,hot:hot,tone:rgb(mixColor(color,[250,253,255],hot*.9))});
+          }
+          pulseData.push(data);
+        }
+
+        ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
+        for(var layer=0;layer<3;layer++)for(var laneData=0;laneData<pulseData.length;laneData++){
+          var data=pulseData[laneData];
+          for(var pulseIndex=0;pulseIndex<data.pulses.length;pulseIndex++){
+            var samplesBySection=data.pulses[pulseIndex].samples;
+            for(var bucket=0;bucket<4;bucket++){
+              var style=data.bucketStyles[bucket];
+              if(layer===2&&(lowQuality||style.hot<=0))continue;
+              ctx.beginPath();
+              for(var section=0;section<data.sections;section++){
+                if(Math.floor(section*4/data.sections)!==bucket)continue;
+                var samples=samplesBySection[section],open=false;
+                for(var sample=0;sample<samples.length;sample++){
+                  var p=samples[sample];
+                  if(!p){open=false;continue;}
+                  if(open)ctx.lineTo(p[0],p[1]);else{ctx.moveTo(p[0],p[1]);open=true;}
+                }
+              }
+              if(layer===0){
+                ctx.globalAlpha=style.fade*reveal*(lowQuality?.16:.13);ctx.strokeStyle=data.haloColor;
+                ctx.lineWidth=(lowQuality?6:8)*data.weight;
+              }else if(layer===1){
+                ctx.globalAlpha=style.fade*reveal*(lowQuality?.82:.74);
+                ctx.strokeStyle=lowQuality?data.coreColor:style.tone;
+                ctx.lineWidth=(lowQuality?2:2.7)*data.weight;
+              }else{
+                ctx.globalAlpha=style.hot*style.fade*.72*reveal;ctx.strokeStyle='rgb(255,255,255)';
+                ctx.lineWidth=.85*data.weight;
+              }
+              ctx.stroke();
+            }
+          }
+        }
+        for(var laneData=0;laneData<pulseData.length;laneData++){
+          var data=pulseData[laneData];
+          for(var pulseIndex=0;pulseIndex<data.pulses.length;pulseIndex++){
+            var headPoint=ribbonPoint(data.line,data.pulses[pulseIndex].head%data.length),projectedHead;
             if(screenSpace)projectedHead={x:headPoint[0],y:headPoint[1],visible:true};
             else{
               projectedHead=projectInto(headPoint[0],headPoint[1],headPoint[2],{});
@@ -1894,56 +1965,97 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             }
             if(projectedHead.visible){
               ctx.globalAlpha=reveal;ctx.fillStyle='#fff';ctx.beginPath();
-              ctx.arc(projectedHead.x,projectedHead.y,Math.max(1.2,2*weight),0,Math.PI*2);ctx.fill();
+              ctx.arc(projectedHead.x,projectedHead.y,Math.max(1.2,2*data.weight),0,Math.PI*2);ctx.fill();
             }
           }
-          ctx.restore();
-        });
+        }
+        ctx.restore();
       }
-      var crossingFlashes=new Map(),lastSparkRouteIndex=0;
+      var crossingFlashes=new Map(),crossingParticles=new Map(),crossingSparkPool=[],crossingCandidates=[];
+      var crossingCandidateRibbons=[];
+      var crossingSparkSprites=new Map(),lastSparkRouteIndex=0;
+      var crossingProjectionScratch={x:0,y:0,scale:0,depth:0,visible:false};
+      function crossingSparkSprite(color){
+        var key=color.join(","),sprite=crossingSparkSprites.get(key);
+        if(sprite)return sprite;
+        sprite=document.createElement("canvas");sprite.width=32;sprite.height=32;
+        var spriteContext=sprite.getContext("2d");
+        var gradient=spriteContext.createRadialGradient(16,16,0,16,16,16);
+        gradient.addColorStop(0,rgb(color,.42));gradient.addColorStop(.38,rgb(color,.2));
+        gradient.addColorStop(1,rgb(color,0));
+        spriteContext.fillStyle=gradient;spriteContext.fillRect(0,0,32,32);
+        crossingSparkSprites.set(key,sprite);return sprite;
+      }
+      function acquireCrossingParticle(key,time){
+        var particle=crossingSparkPool.pop()||{projected:{},next:{}};
+        particle.key=key;particle.time=time;
+        crossingParticles.set(key,particle);return particle;
+      }
       function drawCrossingSparks(ribbons,time){
         if(reduceMotion||scrollProgress<.015)return;
-        if(currentRouteIndex<lastSparkRouteIndex-20)crossingFlashes.clear();
+        if(currentRouteIndex<lastSparkRouteIndex-20){
+          crossingFlashes.clear();crossingCandidates=[];crossingCandidateRibbons=[];
+          crossingParticles.forEach(function(particle){crossingSparkPool.push(particle);});
+          crossingParticles.clear();
+        }
         lastSparkRouteIndex=currentRouteIndex;
-        ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
-        for(var first=0;first<2;first++)for(var second=first+1;second<3;second++){
-          var a=ribbons[first],b=ribbons[second],count=Math.min(a.length,b.length);
-          for(var j=2;j<count;j++){
-            var tangent=a[j],before=a[j-2],dx=tangent[0]-before[0],dz=tangent[2]-before[2];
-            var previous=(b[j-1][0]-a[j-1][0])*dz-(b[j-1][2]-a[j-1][2])*dx;
-            var current=(b[j][0]-a[j][0])*dz-(b[j][2]-a[j][2])*dx;
-            if(previous*current>0||Math.abs(previous-current)<1e-8)continue;
-            var distance=Math.hypot(a[j][0]-b[j][0],a[j][2]-b[j][2]);
-            if(distance>2.2)continue;
-            var p=projectInto((a[j][0]+b[j][0])*.5,(a[j][1]+b[j][1])*.5+.09,(a[j][2]+b[j][2])*.5,{});
-            if(!p.visible||p.x<0||p.x>width||p.y<0||p.y>height||!visibleAt(p.x,p.y,1/p.depth))continue;
-            var key=first+':'+second+':'+Math.round((a.routeStart+j*a.routeStep)/6);
-            if(!crossingFlashes.has(key))crossingFlashes.set(key,time);
-            var age=time-crossingFlashes.get(key);
-            if(age>.32)continue;
-            var flash=1-age/.32;
-            var next=projectInto(a[Math.min(j+5,count-1)][0],a[Math.min(j+5,count-1)][1],a[Math.min(j+5,count-1)][2],{});
-            var alongX=next.visible?next.x-p.x:1,alongY=next.visible?next.y-p.y:0;
-            var alongLength=Math.hypot(alongX,alongY)||1,ux=alongX/alongLength,uy=alongY/alongLength;
-            var nx=-uy,ny=ux,span=Math.min(22,Math.max(8,p.scale*1.15));
-            var bolt=[];
-            var boltSteps=quality==="low"?4:7;
-            for(var step=0;step<=boltSteps;step++){
-              var t=step/boltSteps,jitter=(step===0||step===boltSteps)?0:Math.sin(j*12.7+step*8.3)*span*.17;
-              bolt.push([p.x+(t-.5)*span*ux+nx*jitter,p.y+(t-.5)*span*uy+ny*jitter]);
+        crossingParticles.forEach(function(particle,key){
+          if(time-particle.time>.32){crossingParticles.delete(key);crossingSparkPool.push(particle);}
+        });
+        var changed=ribbons.length!==crossingCandidateRibbons.length;
+        if(!changed)for(var lane=0;lane<ribbons.length;lane++)if(ribbons[lane]!==crossingCandidateRibbons[lane]){changed=true;break;}
+        if(changed){
+          crossingCandidates=[];crossingCandidateRibbons=ribbons.slice();
+          for(var first=0;first<2;first++)for(var second=first+1;second<3;second++){
+            var a=ribbons[first],b=ribbons[second],count=Math.min(a.length,b.length);
+            for(var j=2;j<count;j++){
+              var tangent=a[j],before=a[j-2],dx=tangent[0]-before[0],dz=tangent[2]-before[2];
+              var previous=(b[j-1][0]-a[j-1][0])*dz-(b[j-1][2]-a[j-1][2])*dx;
+              var current=(b[j][0]-a[j][0])*dz-(b[j][2]-a[j][2])*dx;
+              if(previous*current>0||Math.abs(previous-current)<1e-8)continue;
+              var distance=Math.hypot(a[j][0]-b[j][0],a[j][2]-b[j][2]);
+              if(distance<=2.2)crossingCandidates.push({first:first,second:second,index:j});
             }
-            ctx.globalAlpha=.72*flash;ctx.shadowColor='#91cbff';ctx.shadowBlur=12;
-            ctx.strokeStyle='#c5e6ff';ctx.lineWidth=2.2;
-            ctx.beginPath();ctx.moveTo(bolt[0][0],bolt[0][1]);
-            for(var step=1;step<bolt.length;step++)ctx.lineTo(bolt[step][0],bolt[step][1]);
-            ctx.stroke();
-            ctx.globalAlpha=flash;ctx.shadowBlur=3;ctx.strokeStyle='#ffffff';ctx.lineWidth=.8;ctx.stroke();
-            ctx.globalAlpha=flash*.55;ctx.strokeStyle='#a9dfff';ctx.lineWidth=.75;
-            var forkStart=bolt[Math.min(3,bolt.length-1)],forkMid=bolt[Math.min(4,bolt.length-1)],forkEnd=bolt[Math.min(5,bolt.length-1)];
-            ctx.beginPath();ctx.moveTo(forkStart[0],forkStart[1]);
-            ctx.lineTo(forkMid[0]+nx*span*.23,forkMid[1]+ny*span*.23);
-            ctx.lineTo(forkEnd[0]+nx*span*.31,forkEnd[1]+ny*span*.31);ctx.stroke();
           }
+        }
+        ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
+        for(var candidateIndex=0;candidateIndex<crossingCandidates.length;candidateIndex++){
+          var candidate=crossingCandidates[candidateIndex],first=candidate.first,second=candidate.second,j=candidate.index;
+          var a=ribbons[first],b=ribbons[second],count=Math.min(a.length,b.length);
+          if(j>=count)continue;
+          var p=projectInto((a[j][0]+b[j][0])*.5,(a[j][1]+b[j][1])*.5+.09,(a[j][2]+b[j][2])*.5,crossingProjectionScratch);
+          if(!p.visible||p.x<0||p.x>width||p.y<0||p.y>height||!visibleAt(p.x,p.y,1/p.depth))continue;
+          var key=first+':'+second+':'+Math.round((a.routeStart+j*a.routeStep)/6);
+          if(!crossingFlashes.has(key))crossingFlashes.set(key,time);
+          var born=crossingFlashes.get(key),age=time-born;
+          if(age>.32)continue;
+          var particle=crossingParticles.get(key)||acquireCrossingParticle(key,born),flash=1-age/.32;
+          var next=projectInto(a[Math.min(j+5,count-1)][0],a[Math.min(j+5,count-1)][1],a[Math.min(j+5,count-1)][2],particle.next);
+          particle.projected.x=p.x;particle.projected.y=p.y;particle.projected.scale=p.scale;
+          var alongX=next.visible?next.x-p.x:1,alongY=next.visible?next.y-p.y:0;
+          var alongLength=Math.hypot(alongX,alongY)||1,ux=alongX/alongLength,uy=alongY/alongLength;
+          var nx=-uy,ny=ux,span=Math.min(22,Math.max(8,p.scale*1.15)),boltSteps=quality==="low"?4:7;
+          ctx.globalAlpha=.55*flash;
+          var sprite=crossingSparkSprite([145,203,255]),spriteSize=32;
+          ctx.drawImage(sprite,Math.round(p.x-spriteSize*.5),Math.round(p.y-spriteSize*.5),spriteSize,spriteSize);
+          ctx.beginPath();
+          for(var step=0;step<=boltSteps;step++){
+            var t=step/boltSteps,jitter=(step===0||step===boltSteps)?0:Math.sin(j*12.7+step*8.3)*span*.17;
+            var x=p.x+(t-.5)*span*ux+nx*jitter,y=p.y+(t-.5)*span*uy+ny*jitter;
+            if(step===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+          }
+          ctx.globalAlpha=.55*flash;ctx.strokeStyle='#91cbff';ctx.lineWidth=3.1;ctx.stroke();
+          ctx.globalAlpha=flash;ctx.strokeStyle='#ffffff';ctx.lineWidth=.8;ctx.stroke();
+          ctx.globalAlpha=flash*.55;ctx.strokeStyle='#a9dfff';ctx.lineWidth=.75;
+          var forkStart=Math.min(3,boltSteps),forkMid=Math.min(4,boltSteps),forkEnd=Math.min(5,boltSteps);
+          var t0=forkStart/boltSteps,j0=Math.sin(j*12.7+forkStart*8.3)*span*.17;
+          var t1=forkMid/boltSteps,j1=Math.sin(j*12.7+forkMid*8.3)*span*.17;
+          var t2=forkEnd/boltSteps,j2=Math.sin(j*12.7+forkEnd*8.3)*span*.17;
+          ctx.beginPath();
+          ctx.moveTo(p.x+(t0-.5)*span*ux+nx*j0,p.y+(t0-.5)*span*uy+ny*j0);
+          ctx.lineTo(p.x+(t1-.5)*span*ux+nx*(j1+span*.23),p.y+(t1-.5)*span*uy+ny*(j1+span*.23));
+          ctx.lineTo(p.x+(t2-.5)*span*ux+nx*(j2+span*.31),p.y+(t2-.5)*span*uy+ny*(j2+span*.31));
+          ctx.stroke();
         }
         ctx.restore();
       }
@@ -2066,6 +2178,33 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         });
         mapEntryCache={key:key,points:points};return points;
       }
+      var mapIndicatorSprites=new Map();
+      function mapIndicatorSprite(lane,color,powerStep){
+        var key=lane+":"+powerStep,sprite=mapIndicatorSprites.get(key);
+        if(sprite)return sprite;
+        var power=powerStep/8,center=24,radius=5;
+        sprite=document.createElement("canvas");sprite.width=48;sprite.height=48;
+        var spriteContext=sprite.getContext("2d");
+        var halo=spriteContext.createRadialGradient(center,center,radius,center,center,radius*3.2);
+        halo.addColorStop(0,rgb(color,.24*power));halo.addColorStop(1,rgb(color,0));
+        spriteContext.fillStyle=halo;spriteContext.beginPath();spriteContext.arc(center,center,radius*3.2,0,Math.PI*2);spriteContext.fill();
+        var bezel=spriteContext.createLinearGradient(center-radius,center-radius-2,center+radius,center+radius+2);
+        bezel.addColorStop(0,'#77828e');bezel.addColorStop(.23,'#39424d');
+        bezel.addColorStop(.52,'#11171e');bezel.addColorStop(.8,'#4c5662');bezel.addColorStop(1,'#202831');
+        spriteContext.fillStyle='#020305';spriteContext.beginPath();spriteContext.arc(center,center+.6,radius+2.2,0,Math.PI*2);spriteContext.fill();
+        spriteContext.fillStyle=bezel;spriteContext.beginPath();spriteContext.arc(center,center,radius+1.7,0,Math.PI*2);spriteContext.fill();
+        spriteContext.fillStyle='#070a0e';spriteContext.beginPath();spriteContext.arc(center,center,radius+.5,0,Math.PI*2);spriteContext.fill();
+        var lens=spriteContext.createRadialGradient(center-radius*.25,center-radius*.3,0,center,center,radius);
+        lens.addColorStop(0,rgb(mixColor(color,[242,249,255],.12+power*.43)));
+        lens.addColorStop(.5,rgb(mixColor([8,11,17],color,.2+power*.7)));
+        lens.addColorStop(1,rgb(mixColor([3,5,9],color,.1+power*.28)));
+        spriteContext.fillStyle=lens;spriteContext.beginPath();spriteContext.arc(center,center,radius,0,Math.PI*2);spriteContext.fill();
+        spriteContext.strokeStyle='rgba(233,243,255,.38)';spriteContext.lineWidth=.65;
+        spriteContext.beginPath();spriteContext.arc(center,center,radius*.78,Math.PI*1.12,Math.PI*1.78);spriteContext.stroke();
+        spriteContext.fillStyle='rgba(245,250,255,.38)';spriteContext.beginPath();
+        spriteContext.ellipse(center-radius*.28,center-radius*.36,radius*.26,radius*.13,-.35,0,Math.PI*2);spriteContext.fill();
+        mapIndicatorSprites.set(key,sprite);return sprite;
+      }
       function drawMapIndicators(state,layout){
         var visibility=smoothstep((state.handoff-.8)/.2);
         if(visibility<=0)return;
@@ -2073,25 +2212,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.globalAlpha=visibility;
         mapEntryPoints(layout).forEach(function(point,lane){
           var x=point[0],y=point[1],color=lane===1?[118,106,247]:wireColors[lane];
-          var halo=ctx.createRadialGradient(x,y,radius,x,y,radius*3.2);
-          halo.addColorStop(0,rgb(color,.24*power));halo.addColorStop(1,rgb(color,0));
-          ctx.fillStyle=halo;ctx.beginPath();ctx.arc(x,y,radius*3.2,0,Math.PI*2);ctx.fill();
-          // Machined metal bezel and recessed rubber seal around a glass lens.
-          var bezel=ctx.createLinearGradient(x-radius,y-radius-2,x+radius,y+radius+2);
-          bezel.addColorStop(0,'#77828e');bezel.addColorStop(.23,'#39424d');
-          bezel.addColorStop(.52,'#11171e');bezel.addColorStop(.8,'#4c5662');bezel.addColorStop(1,'#202831');
-          ctx.fillStyle='#020305';ctx.beginPath();ctx.arc(x,y+.6,radius+2.2,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle=bezel;ctx.beginPath();ctx.arc(x,y,radius+1.7,0,Math.PI*2);ctx.fill();
-          ctx.fillStyle='#070a0e';ctx.beginPath();ctx.arc(x,y,radius+.5,0,Math.PI*2);ctx.fill();
-          var lens=ctx.createRadialGradient(x-radius*.25,y-radius*.3,0,x,y,radius);
-          lens.addColorStop(0,rgb(mixColor(color,[242,249,255],.12+power*.43)));
-          lens.addColorStop(.5,rgb(mixColor([8,11,17],color,.2+power*.7)));
-          lens.addColorStop(1,rgb(mixColor([3,5,9],color,.1+power*.28)));
-          ctx.fillStyle=lens;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
-          ctx.strokeStyle='rgba(233,243,255,.38)';ctx.lineWidth=.65;
-          ctx.beginPath();ctx.arc(x,y,radius*.78,Math.PI*1.12,Math.PI*1.78);ctx.stroke();
-          ctx.fillStyle='rgba(245,250,255,.38)';ctx.beginPath();
-          ctx.ellipse(x-radius*.28,y-radius*.36,radius*.26,radius*.13,-.35,0,Math.PI*2);ctx.fill();
+          var sprite=mapIndicatorSprite(lane,color,Math.round(power*8)),size=Math.round(48*radius/5);
+          ctx.drawImage(sprite,Math.round(x-size*.5),Math.round(y-size*.5),size,size);
         });
         ctx.restore();
       }
@@ -2174,8 +2296,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(amount<part.length&&!reduceMotion&&showEmber){
               var tail=Math.min(amount,13/scale);
               ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.65;
-              ctx.strokeStyle=rgb(mixColor(color,[255,255,255],.62));ctx.lineWidth=1.4/scale;
-              ctx.shadowColor=rgb(color);ctx.shadowBlur=10;
+              ctx.strokeStyle=rgb(color);ctx.globalAlpha=.18;ctx.lineWidth=5/scale;
+              strokeBurnRange(part,from+amount-tail,tail);
+              ctx.globalAlpha=.65;ctx.strokeStyle=rgb(mixColor(color,[255,255,255],.62));ctx.lineWidth=1.4/scale;
               strokeBurnRange(part,from+amount-tail,tail);
               var position=((from+amount)%part.length+part.length)%part.length,p=part.svg.getPointAtLength(position);
               var head=[layout.x+p.x*scale,layout.y+p.y*scale];
@@ -2205,8 +2328,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.translate(-layout.x/scale,-layout.y/scale);ctx.scale(1/scale,1/scale);
         ctx.globalCompositeOperation='lighter';ctx.setLineDash([]);ctx.lineCap='round';
         var color=mixColor(wireColors[colorLane],[255,242,208],.55);
-        ctx.shadowColor=rgb(color);ctx.shadowBlur=9;ctx.fillStyle='#fff7df';
-        ctx.beginPath();ctx.arc(head[0],head[1],1.25,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+        var glow=crossingSparkSprite(color);
+        ctx.drawImage(glow,Math.round(head[0]-16),Math.round(head[1]-16),32,32);
+        ctx.fillStyle='#fff7df';
+        ctx.beginPath();ctx.arc(head[0],head[1],1.25,0,Math.PI*2);ctx.fill();
         for(var spark=0;spark<(quality==="low"?4:8);spark++){
           var phase=(time*1.35+spark*.173+lane*.31)%1,angle=spark*2.399+lane*1.7;
           var distance=2+phase*(9+(spark%3)*4),dx=Math.cos(angle),dy=Math.sin(angle);
