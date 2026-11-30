@@ -1843,40 +1843,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           // A faint conductor remains visible when its energy pulse has passed.
           stroke(line,rgb(mixColor(color,[210,225,245],.45)),(.19+(lane===0?.03:0))*reveal,1.35*weight);
           var phase=reduceMotion?offsets[lane]:((time*speeds[lane]+offsets[lane])%1+1)%1;
-          if(quality==="low"){
-            var projected=[];
-            for(var pointIndex=0;pointIndex<line.length;pointIndex++){
-              if(screenSpace){projected.push(line[pointIndex]);}
-              else{var projectedPoint=projectInto(line[pointIndex][0],line[pointIndex][1],line[pointIndex][2],{});if(projectedPoint.visible)projected.push([projectedPoint.x,projectedPoint.y]);}
-            }
-            if(projected.length<2)return;
-            ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap='round';ctx.lineJoin='round';
-            for(var pulse=0;pulse<2;pulse++){
-              var head=((phase+pulse*.5)%1)*(projected.length-1);
-              var tail=Math.min(projected.length*.18,18);
-              var from=Math.max(0,head-tail),to=Math.min(projected.length-1,head);
-              if(to-from<1)continue;
-              ctx.beginPath();
-              var steps=quality==="low"?10:18;
-              for(var step=0;step<=steps;step++){
-                var position=from+(to-from)*step/steps;
-                var n=Math.floor(position),t=position-n,a=projected[n],b=projected[Math.min(n+1,projected.length-1)],x=a[0]+(b[0]-a[0])*t,y=a[1]+(b[1]-a[1])*t;
-                if(step===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
-              }
-              ctx.strokeStyle=rgb(color);ctx.globalAlpha=.16*reveal;ctx.lineWidth=8*weight;ctx.stroke();
-              ctx.strokeStyle=rgb(mixColor(color,[255,255,255],.78));ctx.globalAlpha=.82*reveal;ctx.lineWidth=2*weight;ctx.stroke();
-              var hot=Math.floor(head),headPoint=projected[hot];
-              ctx.globalAlpha=reveal;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(headPoint[0],headPoint[1],Math.max(1.2,2*weight),0,Math.PI*2);ctx.fill();
-            }
-            ctx.restore();
-            return;
-          }
-          var tail=length*.72,sections=quality==="low"?8:16;
+          var lowQuality=quality==="low",tail=lowQuality?Math.min(length*.18,18):length*.72;
+          var sections=lowQuality?3:10,samplesPerSection=lowQuality?4:6;
+          var haloColor=rgb(color),coreColor=rgb(mixColor(color,[255,255,255],lowQuality?.78:.9));
           ctx.save();
           ctx.globalCompositeOperation='lighter';
-          ctx.shadowColor=rgb(color);
-          ctx.shadowBlur=width<700?7:11;
-          // Two overlapping pulses keep colour moving across the whole conductor.
+          ctx.lineCap='round';ctx.lineJoin='round';
           for(var pulse=0;pulse<2;pulse++){
             var head=((phase+pulse*.5)%1)*length;
             for(var section=0;section<sections;section++){
@@ -1886,25 +1858,43 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var fade=.1+.9*t*t*(3-2*t);
               var hot=smoothstep((t-.72)/.28);
               var tone=rgb(mixColor(color,[250,253,255],hot*.9));
-              var path=[];
-              // Split at the loop boundary so the pulse never draws a straight seam.
-              for(var sample=0;sample<=10;sample++){
-                var position=from+(to-from)*sample/10;
-                if(sample&&Math.floor(position/length)!==Math.floor((from+(to-from)*(sample-1)/10)/length)){
-                  if(path.length>1){
-                    stroke(path,rgb(color),fade*.16*reveal,8*weight);
-                    stroke(path,tone,fade*.74*reveal,2.7*weight);
-                    if(hot>0)stroke(path,'rgb(255,255,255)',hot*fade*.72*reveal,.85*weight);
-                  }
-                  path=[];
+              var pathOpen=false,previousLap=Math.floor(from/length);
+              ctx.beginPath();
+              for(var sample=0;sample<=samplesPerSection;sample++){
+                var position=from+(to-from)*sample/samplesPerSection,lap=Math.floor(position/length);
+                if(sample&&lap!==previousLap)pathOpen=false;
+                previousLap=lap;
+                var worldPoint=ribbonPoint(line,((position%length)+length)%length),projectedPoint;
+                if(screenSpace)projectedPoint={x:worldPoint[0],y:worldPoint[1],visible:true};
+                else{
+                  projectedPoint=projectInto(worldPoint[0],worldPoint[1],worldPoint[2],{});
+                  if(projectedPoint.visible&&!visibleAt(projectedPoint.x,projectedPoint.y,1/projectedPoint.depth))
+                    projectedPoint.visible=false;
                 }
-                path.push(ribbonPoint(line,((position%length)+length)%length));
+                if(!projectedPoint.visible){pathOpen=false;continue;}
+                if(pathOpen)ctx.lineTo(projectedPoint.x,projectedPoint.y);
+                else{ctx.moveTo(projectedPoint.x,projectedPoint.y);pathOpen=true;}
               }
-              if(path.length>1){
-                stroke(path,rgb(color),fade*.16*reveal,8*weight);
-                stroke(path,tone,fade*.74*reveal,2.7*weight);
-                if(hot>0)stroke(path,'rgb(255,255,255)',hot*fade*.72*reveal,.85*weight);
+              var alpha=fade*reveal*(lowQuality?.82:.74);
+              ctx.globalAlpha=alpha*(lowQuality?.2:.16);ctx.strokeStyle=haloColor;
+              ctx.lineWidth=(lowQuality?6:8)*weight;ctx.shadowColor=haloColor;ctx.shadowBlur=lowQuality?0:(width<700?9:10);ctx.stroke();
+              ctx.globalAlpha=alpha;ctx.strokeStyle=lowQuality?coreColor:tone;ctx.lineWidth=(lowQuality?2:2.7)*weight;
+              ctx.shadowBlur=lowQuality?0:7;ctx.stroke();
+              if(!lowQuality&&hot>0){
+                ctx.globalAlpha=hot*fade*.72*reveal;ctx.strokeStyle='rgb(255,255,255)';
+                ctx.lineWidth=.85*weight;ctx.shadowBlur=0;ctx.stroke();
               }
+            }
+            var headPoint=ribbonPoint(line,head%length),projectedHead;
+            if(screenSpace)projectedHead={x:headPoint[0],y:headPoint[1],visible:true};
+            else{
+              projectedHead=projectInto(headPoint[0],headPoint[1],headPoint[2],{});
+              if(projectedHead.visible&&!visibleAt(projectedHead.x,projectedHead.y,1/projectedHead.depth))
+                projectedHead.visible=false;
+            }
+            if(projectedHead.visible){
+              ctx.globalAlpha=reveal;ctx.fillStyle='#fff';ctx.beginPath();
+              ctx.arc(projectedHead.x,projectedHead.y,Math.max(1.2,2*weight),0,Math.PI*2);ctx.fill();
             }
           }
           ctx.restore();
