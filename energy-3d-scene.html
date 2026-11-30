@@ -588,8 +588,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var isFactoryPortal=building.final&&detail&&y0<.1&&span>35&&Math.max(...tops)>15&&Math.abs(bottom[i][2]-bottom[j][2])<.001&&(Math.abs(bottom[i][2]-z)<.08||Math.abs(bottom[i][2]-(z-100))<.08);
             if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
               var windowStyle=building.final?2:building.variant%4;
-              var rows=Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?4.8:windowStyle===1?4.1:windowStyle===3?3.8:3.3)));
-              var cols=Math.max(1,Math.floor(span/(windowStyle===2?4.8:windowStyle===1?2.1:2.7)));
+              var rows=Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?4.8:windowStyle===1?5.7:windowStyle===3?5.3:4.8)));
+              var cols=Math.max(1,Math.floor(span/(windowStyle===2?6.5:windowStyle===1?3.3:4.0)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
                 var inset=windowStyle===1?.25:windowStyle===2?.06:.18;
                 var t0=(col+inset)/cols,t1=(col+1-inset)/cols;
@@ -2275,7 +2275,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
   </script>
 </body>
 </html>
-
 
 
 
