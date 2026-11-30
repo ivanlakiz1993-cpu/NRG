@@ -617,7 +617,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*((col+.5)/cols);
                   bz=az;
                 }
-                if(!isStreetDoor&&wh/Math.max(.01,Math.hypot(bx-ax,bz-az))>1.5)continue;
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
                 windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor,
@@ -2314,3 +2313,4 @@ function sampleCurve(controlPoints, samplesPerLeg) {
   </script>
 </body>
 </html>
+
