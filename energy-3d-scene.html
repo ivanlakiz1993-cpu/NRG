@@ -134,7 +134,8 @@
       var portraitMobile=false;
       var focal = 600;
       var scrollProgress = 0;
-      var introProgress=0,introStartTime=0,introDuration=2600;
+      var introProgress=0,introStartTime=0,introDuration=2600,introScrollDistance=0,introStartScrollY=0;
+      var sceneManuallyScrolled=false;
       var cameraZ = 18;
       var cameraX = 0;
       var cameraY = 2.6;
@@ -367,8 +368,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var depthView=-1,depthFaces=[],depthMinimum=new Float32Array(0),depthMinimumReady=new Uint8Array(0);
       var depthTiles=[],depthTileSize=8,depthTileColumns=0;
       var strokeCache=new WeakMap();
+      var depthRevealThreshold=.08;
       function prepareDepth(queue){
-        var faces=queue.filter(e=>e.grow>=.38).map(e=>e.face.points);
+        var faces=queue.filter(e=>e.grow>=depthRevealThreshold).map(e=>e.face.points);
         if(depthView===viewRevision&&faces.length===depthFaces.length&&faces.every((face,i)=>face===depthFaces[i]))return;
         depthView=viewRevision;depthFaces=faces;depthKey++;
         strokeCache=new WeakMap();combinedStrokes=new WeakMap();surfaceMasks=new WeakMap();
@@ -379,7 +381,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           depthMinimum=new Float32Array(depthBuffer.length);depthMinimumReady=new Uint8Array(depthBuffer.length);
         }else{depthBuffer.fill(0);depthMinimumReady.fill(0);}
         queue.forEach(function(entry){
-          if(entry.grow<.38)return;
+          if(entry.grow<depthRevealThreshold)return;
           var vertices=projectedPolygon(entry.face.points);
           if(vertices.some(p=>!p.visible))return;
           for(var j=1;j<vertices.length-1;j++)rasterTriangle(vertices[0],vertices[j],vertices[j+1]);
@@ -416,7 +418,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(ix<0||iy<0||ix>=depthWidth||iy>=depthHeight)return true;
         // Small world-space bias keeps facade-mounted details on their own surface.
         var index=iy*depthWidth+ix,nearest=depthBuffer[index];
-        if(inv+.12*inv*inv+.00008>=nearest)return true;
+        var depthBias=.025*inv*inv+.00002;
+        if(inv+depthBias>=nearest)return true;
         // Conservative edge sampling prevents the half-resolution buffer from stippling thin lines.
         if(depthMinimumReady[index])nearest=depthMinimum[index];
         else{
@@ -426,7 +429,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           }
           depthMinimum[index]=nearest;depthMinimumReady[index]=1;
         }
-        return inv+.12*inv*inv+.00008>=nearest;
+        return inv+depthBias>=nearest;
       }
       // Conservative tile bounds allow whole scanline spans to pass/fail at once.
       // Ambiguous spans still use the original per-pixel visibility test.
@@ -1303,7 +1306,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var distance=building.routeIndex===undefined?head[2]-building.z:building.routeIndex-currentRouteIndex;
         var stagger=building.side===1?3.2:0;
         var rise=smoothstep((38-distance-stagger)/17);
-        return smoothstep(Math.max(scrollProgress/.035,introProgress))*rise;
+        return smoothstep(scrollProgress/.035)*rise;
       }
       function buildingLeave(building,ahead){
         if(building.final)return 1;
@@ -1914,7 +1917,15 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var k=i-88;k>minimum;k-=4){
           var p=at(k);p[1]=Math.max(.24,p[1]-2.76);
           if(k<0)p[2]+=(-k)*.12;
-          if(worldDepth(p)<-18)return k;
+          if(worldDepth(p)<-18){
+            var behind=k,ahead=Math.min(k+4,i-88);
+            for(var refine=0;refine<3;refine++){
+              var middle=(behind+ahead)*.5,q=at(middle);q[1]=Math.max(.24,q[1]-2.76);
+              if(middle<0)q[2]+=(-middle)*.12;
+              if(worldDepth(q)<-18)behind=middle;else ahead=middle;
+            }
+            return (behind+ahead)*.5;
+          }
         }
         return minimum;
       }
@@ -1922,9 +1933,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var cached=ribbonCache[lane+1];
         if(cached&&cached.index===i&&cached.view===viewRevision)return cached.line;
         // All three conductors share the route samples, tangent and socket distances.
-        var lines=[[],[],[]],start=ribbonStart(i),end=i+4;
-        lines.forEach(function(line){line.routeStart=start;line.routeStep=.65;});
-        for(var k=start;k<end;k+=.65){
+        var lines=[[],[],[]],start=ribbonStart(i),sampleStart=Math.floor(start/.65)*.65,end=i+4;
+        lines.forEach(function(line){line.routeStart=sampleStart;line.routeStep=.65;});
+        for(var k=sampleStart;k<end;k+=.65){
           var v=at(k);v[1]=Math.max(.24,v[1]-2.76);
           if(v[0]>356)v[1]+=.95*smoothstep((v[0]-356)/12);
           if(v[0]>=340&&v[0]<=363&&v[1]>1&&v[1]<56.5)
@@ -1962,7 +1973,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       var wireColors=[[0,117,190],[40,53,130],[118,183,42]];
       function drawInnerCurrent(ribbons,time,screenSpace){
-        var reveal=smoothstep(Math.max(scrollProgress/.025,introProgress));
+        var reveal=smoothstep(scrollProgress/.025);
         if(reveal<=0)return;
         var stroke=screenSpace?strokeScreenPath:strokePath3D;
         var speeds=[.23,.19,.21],offsets=[.08,.47,.76];
@@ -2084,7 +2095,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         crossingParticles.set(key,particle);return particle;
       }
       function drawCrossingSparks(ribbons,time){
-        if(reduceMotion||Math.max(scrollProgress,introProgress)<.015)return;
+        if(reduceMotion||scrollProgress<.015)return;
         if(currentRouteIndex<lastSparkRouteIndex-20){
           crossingFlashes.clear();crossingCandidates=[];crossingCandidateRibbons=[];
           crossingParticles.forEach(function(particle){crossingSparkPool.push(particle);});
@@ -2478,8 +2489,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function startSceneIntro(){
         if(introStartTime)return;
         introStartTime=performance.now();
+        introStartScrollY=scrollY;
+        sceneManuallyScrolled=scrollY>24;
+        introScrollDistance=scrollY<=24?innerHeight*.45:0;
         if(reduceMotion){
           introProgress=1;document.body.classList.add("scene-ready");
+          if(introScrollDistance>0)window.scrollTo(0,introStartScrollY+introScrollDistance);
         }
         update();
       }
@@ -2491,7 +2506,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(introActive){
           introProgress=Math.min(1,(timestamp-introStartTime)/introDuration);
           sceneTime+=elapsed/1000;
-          if(introProgress===1)document.body.classList.add("scene-ready");
+          updateSceneTarget();
+          if(introProgress===1){
+            if(introScrollDistance>0&&!sceneManuallyScrolled)window.scrollTo(0,introStartScrollY+introScrollDistance);
+            document.body.classList.add("scene-ready");
+          }
         }
         var beforeScroll=scrollProgress;
         scrollProgress+=(target-scrollProgress)*(reduceMotion?1:1-Math.pow(.86,elapsed/(1000/60)));
@@ -2508,11 +2527,21 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if((introStartTime>0&&introProgress<1)||target!==scrollProgress||(!reduceMotion&&timestamp<settleUntil)||(!reduceMotion&&inMap&&mapBurnProgress<1))raf=requestAnimationFrame(tick);
         else lastTick=0;
       }
-      function update(){
+      function updateSceneTarget(){
         var maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
-        target=Math.min(1,Math.max(0,scrollY/maxScroll));
-        if(scrollY>=maxScroll-2)target=1;
-        document.body.classList.toggle("scene-scrolled",scrollY>24);
+        var desiredY=scrollY;
+        if(introStartTime>0&&introProgress<1&&introScrollDistance>0&&!sceneManuallyScrolled)
+          desiredY=introStartScrollY+introScrollDistance*introProgress;
+        target=Math.min(1,Math.max(0,desiredY/maxScroll));
+        if(desiredY>=maxScroll-2)target=1;
+      }
+      function update(){
+        if(introStartTime>0&&introProgress<1&&Math.abs(scrollY-introStartScrollY)>2){
+          sceneManuallyScrolled=true;introScrollDistance=0;introStartScrollY=scrollY;
+        }else if(introStartTime>0&&introProgress>=1&&
+          Math.abs(scrollY-introStartScrollY-introScrollDistance)>24)sceneManuallyScrolled=true;
+        updateSceneTarget();
+        document.body.classList.toggle("scene-scrolled",sceneManuallyScrolled);
         if(!document.hidden&&!raf)raf=requestAnimationFrame(tick);
       }
       function visibilityChanged(){
