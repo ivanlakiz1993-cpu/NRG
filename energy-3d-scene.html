@@ -601,18 +601,18 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var verticalInset=Math.min(1.15,facadeHeight*.16);
               var usableHeight=Math.max(0,facadeHeight-verticalInset*2);
               var rows=Math.max(1,Math.floor(usableHeight/(building.final?4.8:building.variant===9?5.8:windowStyle===1?5.7:windowStyle===3?5.3:4.8)));
-              var cols=Math.max(1,Math.floor(span/(windowStyle===2?(building.variant===9?7.2:6.5):windowStyle===1?3.3:4.0)));
+              var cols=Math.max(1,Math.floor(span/(windowStyle===2?(building.variant===9?14:6.5):windowStyle===1?3.3:4.0)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
-                var inset=windowStyle===1?.25:windowStyle===2?.06:.18;
+                var inset=building.variant===9?.2:windowStyle===1?.25:windowStyle===2?.06:.18;
                 var cellWidth=span/cols,edgeInset=Math.max(inset*cellWidth,.55);
                 if(cellWidth<=edgeInset*2+.5)continue;
                 var t0=(col*cellWidth+edgeInset)/span,t1=((col+1)*cellWidth-edgeInset)/span;
                 if(building.variant===9){
                   var facadeXSpan=bottom[j][0]-bottom[i][0];
                   if(Math.abs(facadeXSpan)>3){
-                    var shiftT=-3.2/facadeXSpan;
-                    shiftT=Math.max(-t0+.01,Math.min(1-t1-.01,shiftT));
-                    t0+=shiftT;t1+=shiftT;
+                    var shiftT=-8.5/facadeXSpan,windowWidth=t1-t0;
+                    t0=Math.max(.01,Math.min(.99-windowWidth,t0+shiftT));
+                    t1=t0+windowWidth;
                   }
                 }
                 var rowHeight=usableHeight/rows;
@@ -814,7 +814,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           prism(cornerFootprint,0,h*.9,true);
           var crown=cornerFootprint.map(function(p){return [p[0]*.91,p[1]*.91];});
           prism(crown,h*.9,h+1.4,false);
-          var doorLeft=-w*.2-3.2,doorRight=doorLeft+3.8,doorFront=.82,doorWall=.5,doorBottom=.12,doorTop=4.6;
+          var doorLeft=-w*.2-8.5,doorRight=doorLeft+3.8,doorFront=.82,doorWall=.5,doorBottom=.12,doorTop=4.6;
           prism([[doorLeft,doorFront],[doorRight,doorFront],[doorRight,doorWall],[doorLeft,doorWall]],doorBottom,doorTop,false);
           prism([[doorLeft-.22,doorFront+.035],[doorLeft,doorFront+.035],[doorLeft,doorWall],[doorLeft-.22,doorWall]],doorBottom,doorTop+.16,false);
           prism([[doorRight,doorFront+.035],[doorRight+.22,doorFront+.035],[doorRight+.22,doorWall],[doorRight,doorWall]],doorBottom,doorTop+.16,false);
