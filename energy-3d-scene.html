@@ -364,7 +364,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(!adaptiveInitialized){initialDetailMode=quality;detailMode=quality;adaptiveInitialized=true;}
         frameInterval=quality==="low"?1000/30:1000/60;
         portraitMobile=window.innerWidth<600&&window.innerHeight>window.innerWidth*1.2;
-        dpr=Math.min(window.devicePixelRatio||1,1.5);
+        var targetDpr=mobile?1.5:width<=1200?1.35:1.5;
+        dpr=Math.min(window.devicePixelRatio||1,targetDpr);
         var pixelBudget=detailMode==="low"?3000000:4200000;
         dpr=Math.min(dpr,Math.sqrt(pixelBudget/(width*height)));
         dpr=Math.max(.5,dpr);
@@ -1600,7 +1601,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var gradient=shimmer.gradient;
             ctx.save();ctx.globalCompositeOperation='source-over';
             // Trace ground-level edges first, then uprights, then roof lines.
-            var buildingEdges=face.edgesView===viewRevision&&face.edgesGrow===grow?face.visibleEdges:null;
+            var buildingEdges=face.edgesView===viewRevision&&face.edgesGrow===grow&&face.edgesDetail===detailMode?face.visibleEdges:null;
             if(!buildingEdges){
               buildingEdges=[];
               for(var edge=0;edge<points.length;edge++){
@@ -1608,6 +1609,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 var adjacent=face.curvedEdges&&face.curvedEdges[edge];
                 if(adjacent&&adjacent.normal.reduce((sum,n,j)=>sum+n*([cameraX,cameraY,cameraZ][j]-adjacent.mid[j]),0)>0)continue;
                 var a=points[edge],b=points[(edge+1)%points.length];
+                if(detailMode==="low"){
+                  var edgeA=projectInto(...a,{}),edgeB=projectInto(...b,{});
+                  if(edgeA.visible&&edgeB.visible&&Math.hypot(edgeB.x-edgeA.x,edgeB.y-edgeA.y)<.9)continue;
+                }
                 var vertical=Math.abs(a[1]-b[1])>.12;
                 if(vertical&&a[1]>b[1]){var swap=a;a=b;b=swap}
                 var low=Math.min(a[1],b[1])/roofHeight;
@@ -1618,7 +1623,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(path.length<2)continue;
                 buildingEdges.push(path);
               }
-              face.edgesView=viewRevision;face.edgesGrow=grow;face.visibleEdges=buildingEdges;
+              face.edgesView=viewRevision;face.edgesGrow=grow;face.edgesDetail=detailMode;face.visibleEdges=buildingEdges;
             }
             strokePaths3D(buildingEdges,'#060606',fade*contourTransition*.3,2.5);
             strokePaths3D(buildingEdges,'#f8f8f8',fade*contourTransition*.2,1.5);
@@ -2217,7 +2222,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       // original Figma SVG groups, e.g. {id:'RU-MOW',lane:0}. No demo regions are enabled.
       var mapRegionSelection=[];
       var mapImage=new Image(),mapDocument=null,mapLoaded=false,mapLoadError=false;
-      var mapLayers=[],mapLayerKey='',mapRegionImages=[],mapPoweredLayer=null;
+      var mapLayers=[],mapLayerKey='',mapRegionImages=[],mapPoweredLayer=null,mapBloomLayer=null;
       var mapCountries=[],mapBurnLanes=[],mapBurnProgress=0,mapBurnLastTime=0;
       var mapBurnDuration=2;
       var mapEntryCache=null;
@@ -2405,6 +2410,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var stop of [[0,0],[.28,0],[.52,1],[.76,2],[1,2]])
           spectrum.addColorStop(stop[0],rgb(mixColor(wireColors[stop[1]],[230,249,255],.24)));
         light.fillStyle=spectrum;light.fillRect(0,0,mapPoweredLayer.width,mapPoweredLayer.height);
+        mapBloomLayer=document.createElement('canvas');
+        mapBloomLayer.width=Math.max(1,Math.ceil(mapPoweredLayer.width*.5));
+        mapBloomLayer.height=Math.max(1,Math.ceil(mapPoweredLayer.height*.5));
+        var bloom=mapBloomLayer.getContext('2d');
+        bloom.imageSmoothingEnabled=true;bloom.imageSmoothingQuality='high';
+        bloom.filter='blur(2px)';
+        bloom.drawImage(mapPoweredLayer,0,0,mapBloomLayer.width,mapBloomLayer.height);
+        bloom.filter='none';
         mapRegionImages.forEach(function(region){region.layer=mapRaster(region.image,mixColor(wireColors[region.lane],[235,250,255],.52),layout);});
       }
       function strokeScreenPath(points,color,alpha,lineWidth){
@@ -2469,7 +2482,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(state.power===1){
           prepareMapLayers(layout);
           ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.17;
-          ctx.drawImage(mapPoweredLayer,layout.x,layout.y,layout.w,layout.h);
+          ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+          ctx.drawImage(mapBloomLayer||mapPoweredLayer,layout.x,layout.y,layout.w,layout.h);
           mapRegionImages.forEach(function(region){if(region.layer){ctx.globalAlpha=.65;ctx.drawImage(region.layer,layout.x,layout.y,layout.w,layout.h);}});
           ctx.restore();
         }
