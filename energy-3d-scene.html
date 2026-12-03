@@ -354,14 +354,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         quality=(mobile||cores<=4||limitedConnection)?"low":"high";
         frameInterval=quality==="low"?1000/30:1000/60;
         portraitMobile=window.innerWidth<600&&window.innerHeight>window.innerWidth*1.2;
-        dpr=Math.min(window.devicePixelRatio||1,mobile?1:1.5);
-        var pixelBudget=quality==="low"?2200000:4200000;
+        var compact=mobile||width<=1200;
+        dpr=Math.min(window.devicePixelRatio||1,1.5);
+        var pixelBudget=quality==="low"?3000000:4200000;
         dpr=Math.min(dpr,Math.sqrt(pixelBudget/(width*height)));
-        dpr=Math.max(.75,dpr);
+        // Compact canvases need a real supersampling margin: 1x/0.75x backing
+        // stores turn sub-pixel architectural edges into staircase-like pixels.
+        dpr=Math.max(compact?1.25:.75,dpr);
         canvas.width=Math.round(width*dpr); canvas.height=Math.round(height*dpr);
         skyLayer.width=canvas.width;skyLayer.height=canvas.height;
         backgroundKey='';viewKey='';
         ctx.setTransform(dpr,0,0,dpr,0,0);
+        ctx.imageSmoothingEnabled=true;
+        ctx.imageSmoothingQuality="high";
         focal=(portraitMobile?width*.82:Math.min(width,height)*1.04);
         render(performance.now()/1000);
         if(!sceneRendered){
