@@ -12,10 +12,24 @@
     html { scrollbar-color: #777777 #000000; }
     body { overflow-x: hidden; }
     .hero { position: absolute; z-index: 2; inset: 0; overflow: hidden; color: #fff; }
-    .hero-topbar { position: absolute; z-index: 2; top: 3%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; width: 320px; padding: 15px; border: 1px solid #2a2a2a; border-radius: 15px; background: rgba(18,18,18,.2); }
-    .hero-logo { display: block; width: 99px; height: auto; }
-    .hero-menu { display: grid; grid-template-columns: repeat(3, 3.4px); gap: 3.4px; padding: 0; border: 0; background: none; cursor: pointer; }
-    .hero-menu span { width: 3.4px; height: 3.4px; border-radius: 50%; background: #fff; }
+    .hero-topbar { position: absolute; z-index: 2; top: 3%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; width: 320px; height: 64px; padding: 15px; border: 1px solid #2a2a2a; border-radius: 15px; background: rgba(18,18,18,.2); transition: height .32s ease, background-color .32s ease; }
+    .hero-topbar.is-open { height: 58px; background: rgba(50,50,50,.2); }
+    .hero-logo-link { position: relative; display: block; width: 99px; height: 33px; }
+    .hero-logo { position: absolute; top: 0; left: 0; display: block; width: 99px; height: auto; transition: opacity .24s ease, transform .32s ease; }
+    .hero-logo-open { width: 83px; opacity: 0; transform: scale(1.19); transform-origin: left top; }
+    .hero-topbar.is-open .hero-logo-default { opacity: 0; transform: scale(.84); transform-origin: left top; }
+    .hero-topbar.is-open .hero-logo-open { opacity: 1; transform: scale(1); }
+    .hero-menu { position: relative; display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; }
+    .hero-menu-dots { display: grid; grid-template-columns: repeat(3, 3.4px); gap: 3.4px; transition: opacity .24s ease, transform .32s ease; }
+    .hero-menu-dots span { width: 3.4px; height: 3.4px; border-radius: 50%; background: #fff; }
+    .hero-menu-close { position: absolute; width: 17px; height: 17px; opacity: 0; transform: rotate(-90deg) scale(.5); transition: opacity .24s ease, transform .32s ease; }
+    .hero-topbar.is-open .hero-menu-dots { opacity: 0; transform: rotate(90deg) scale(.5); }
+    .hero-topbar.is-open .hero-menu-close { opacity: 1; transform: rotate(0) scale(1); }
+    .hero-menu-panel { position: absolute; top: calc(100% + 15px); left: -1px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 50px; width: 320px; height: 234px; padding: 15px; border: 1px solid #2a2a2a; border-radius: 20px; background: rgba(50,50,50,.2); color: #fff; font: 400 16px/normal Roboto, Arial, sans-serif; text-align: center; opacity: 0; visibility: hidden; transform: translateY(14px); pointer-events: none; transition: opacity .32s ease, transform .32s ease, visibility .32s; }
+    .hero-topbar.is-open .hero-menu-panel { opacity: 1; visibility: visible; transform: translateY(0); pointer-events: auto; }
+    .hero-menu-links, .hero-menu-contacts { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+    .hero-menu-contacts a { color: inherit; text-decoration: none; }
+    .hero-menu-contacts a:hover, .hero-menu-contacts a:focus-visible { color: #76b72a; }
     .hero-content { position: absolute; z-index: 2; top: 55.6%; left: 5.2%; display: grid; grid-template-columns: minmax(0, 860px) minmax(0, 498px); gap: clamp(45px, 7.8vw, 150px); align-items: start; }
     .hero-title { max-width: 860px; margin: 0; font-family: 'Alumni Sans SC', 'Arial Narrow', sans-serif; font-size: clamp(58px, 5vw, 96px); font-weight: 500; line-height: .9; text-transform: uppercase; }
     .hero-title em { color: #76b72a; font-style: normal; }
@@ -82,6 +96,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
+      .hero-topbar, .hero-logo, .hero-menu-dots, .hero-menu-close, .hero-menu-panel { transition-duration: 0s; }
     }
   </style>
 </head>
@@ -99,8 +114,12 @@
       <canvas id="scene" aria-label="Три электрических потока поднимаются над плотиной и плавно прорисовывают границы регионов на карте России"></canvas>
   <section class="hero" aria-labelledby="hero-title">
     <header class="hero-topbar">
-      <a href="#hero-title" aria-label="NRG Group — на главную"><img class="hero-logo" src="assets/nrg-logo.svg" alt="NRG Group"></a>
-      <button class="hero-menu" type="button" aria-label="Начать просмотр сцены" onclick="window.scrollBy({top:window.innerHeight,behavior:'smooth'})"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></button>
+      <a class="hero-logo-link" href="#hero-title" aria-label="NRG Group — на главную"><img class="hero-logo hero-logo-default" src="assets/nrg-logo.svg" alt="NRG Group"><img class="hero-logo hero-logo-open" src="assets/nrg-logo-menu-open.svg" alt="" aria-hidden="true"></a>
+      <button class="hero-menu" id="hero-menu-toggle" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="hero-menu-panel"><span class="hero-menu-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span><img class="hero-menu-close" src="assets/menu-close.svg" alt="" aria-hidden="true"></button>
+      <nav class="hero-menu-panel" id="hero-menu-panel" aria-label="Меню сайта" aria-hidden="true" inert>
+        <div class="hero-menu-links"><span>Наши услуги</span><span>Преимущества</span><span>Вопросы и ответы</span><span>Регионы</span></div>
+        <div class="hero-menu-contacts"><a href="tel:88002341064">8(800)-234-10-64</a><a href="mailto:info@sc.energy">info@sc.energy</a></div>
+      </nav>
     </header>
     <div class="hero-content">
       <h1 class="hero-title" id="hero-title">NRG Group <em>Независимый</em> поставщик электрической энергии для бизнеса</h1>
@@ -115,6 +134,18 @@
   <div class="scroll-hint" aria-hidden="true"><span></span><span></span></div>
   <script>
     (function () {
+      var heroTopbar=document.querySelector('.hero-topbar');
+      var heroMenuToggle=document.getElementById('hero-menu-toggle');
+      var heroMenuPanel=document.getElementById('hero-menu-panel');
+      function setHeroMenuOpen(open){
+        heroTopbar.classList.toggle('is-open',open);
+        heroMenuToggle.setAttribute('aria-expanded',String(open));
+        heroMenuToggle.setAttribute('aria-label',open?'Закрыть меню':'Открыть меню');
+        heroMenuPanel.setAttribute('aria-hidden',String(!open));
+        heroMenuPanel.inert=!open;
+      }
+      heroMenuToggle.addEventListener('click',function(){setHeroMenuOpen(!heroTopbar.classList.contains('is-open'));});
+      document.addEventListener('keydown',function(event){if(event.key==='Escape'&&heroTopbar.classList.contains('is-open')){setHeroMenuOpen(false);heroMenuToggle.focus();}});
       var loader=document.getElementById("scene-loader");
       var loaderProgress=document.getElementById("loader-progress");
       var loaderPercent=document.getElementById("loader-percent");
