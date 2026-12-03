@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#000000">
   <title>Энергосцена — 3D scroll demo</title>
+  <script>document.documentElement.classList.add('hero-intro-pending');</script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Alumni+Sans+SC:wght@500&family=Roboto:wght@400&family=Roboto+Flex:wght@400&display=swap');
     * { box-sizing: border-box; }
@@ -36,6 +37,13 @@
     .hero-contacts a { display: inline-block; padding: 9px 16px; border: 1px solid #76b72a; border-radius: 10px; color: #fff; font: 400 24px/1 'Roboto Flex', Roboto, Arial, sans-serif; text-decoration: none; white-space: nowrap; }
     .hero-contacts a:first-child { background: #76b72a; color: #000; }
     .hero-contacts a:hover, .hero-contacts a:focus-visible { background: #fff; border-color: #fff; color: #000; }
+    .hero-intro-pending .hero-topbar, .hero-intro-pending .hero-title, .hero-intro-pending .hero-description, .hero-intro-pending .hero-contacts { opacity: 0; }
+    .hero-intro-playing .hero-topbar { animation: hero-topbar-enter .85s cubic-bezier(.16,1,.3,1) .08s both; }
+    .hero-intro-playing .hero-title { animation: hero-content-enter 1.15s cubic-bezier(.16,1,.3,1) .22s both; }
+    .hero-intro-playing .hero-description { animation: hero-content-enter 1s cubic-bezier(.16,1,.3,1) .48s both; }
+    .hero-intro-playing .hero-contacts { animation: hero-content-enter .95s cubic-bezier(.16,1,.3,1) .7s both; }
+    @keyframes hero-topbar-enter { from { opacity: 0; transform: translate(-50%, -18px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @keyframes hero-content-enter { from { opacity: 0; transform: translateY(32px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: translateY(0); clip-path: inset(0 0 0 0); } }
     @media (max-width: 1500px) { .hero-content { right: 5.2%; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 5vw; } .hero-aside { padding-top: 6vw; } .hero-description { font-size: 16px; } .hero-contacts a { font-size: 18px; } }
     @media (max-width: 700px) { .hero { display: none; } }
     .flight { position: relative; height: calc(100svh + 2500svh * var(--journey-span, 1)); }
@@ -94,6 +102,8 @@
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .hero-topbar, .hero-menu-dots, .hero-menu-close, .hero-menu-panel { transition-duration: 0s; }
+      .hero-intro-pending .hero-topbar, .hero-intro-pending .hero-title, .hero-intro-pending .hero-description, .hero-intro-pending .hero-contacts { opacity: 1; }
+      .hero-intro-playing .hero-topbar, .hero-intro-playing .hero-title, .hero-intro-playing .hero-description, .hero-intro-playing .hero-contacts { animation: none; }
     }
   </style>
 </head>
@@ -143,6 +153,10 @@
       }
       heroMenuToggle.addEventListener('click',function(){setHeroMenuOpen(!heroTopbar.classList.contains('is-open'));});
       document.addEventListener('keydown',function(event){if(event.key==='Escape'&&heroTopbar.classList.contains('is-open')){setHeroMenuOpen(false);heroMenuToggle.focus();}});
+      window.addEventListener('scene-loader-finished',function(){
+        document.documentElement.classList.remove('hero-intro-pending');
+        document.documentElement.classList.add('hero-intro-playing');
+      },{once:true});
       var loader=document.getElementById("scene-loader");
       var loaderProgress=document.getElementById("loader-progress");
       var loaderPercent=document.getElementById("loader-percent");
