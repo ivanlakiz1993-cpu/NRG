@@ -176,7 +176,8 @@
       var sceneTime=0;
       var frameInterval=1000/60;
       var lastRenderTime=-Infinity;
-      var quality="high";
+      var quality="high",detailMode="",initialDetailMode="",adaptiveInitialized=false;
+      var frameCostWindow=[],frameCostWindowSize=24,slowDetailWindows=0,stableDetailMs=0;
       var motionQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
       var reduceMotion=motionQuery.matches;
       // Geometry is immutable. Keep derived paths until their shape or camera changes.
@@ -344,23 +345,29 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var scratchA={x:0,y:0,scale:0,visible:false};
       var scratchB={x:0,y:0,scale:0,visible:false};
 
+      var resizePending=false;
+      function scheduleResize(){
+        if(resizePending)return;
+        resizePending=true;
+        requestAnimationFrame(function(){resizePending=false;resize();});
+      }
       function resize() {
         var rect=canvas.getBoundingClientRect();
-        width=Math.max(1,rect.width); height=Math.max(1,rect.height);
+        var nextWidth=Math.max(1,rect.width),nextHeight=Math.max(1,rect.height);
+        if(width===nextWidth&&height===nextHeight&&canvas.width>0&&canvas.height>0)return;
+        width=nextWidth; height=nextHeight;
         var connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
         var mobile=matchMedia("(max-width: 700px), (pointer: coarse)").matches;
         var cores=navigator.hardwareConcurrency||4;
         var limitedConnection=connection&&(connection.saveData||/[2]g/.test(connection.effectiveType||""));
         quality=(mobile||cores<=4||limitedConnection)?"low":"high";
+        if(!adaptiveInitialized){initialDetailMode=quality;detailMode=quality;adaptiveInitialized=true;}
         frameInterval=quality==="low"?1000/30:1000/60;
         portraitMobile=window.innerWidth<600&&window.innerHeight>window.innerWidth*1.2;
-        var compact=mobile||width<=1200;
         dpr=Math.min(window.devicePixelRatio||1,1.5);
-        var pixelBudget=quality==="low"?3000000:4200000;
+        var pixelBudget=detailMode==="low"?3000000:4200000;
         dpr=Math.min(dpr,Math.sqrt(pixelBudget/(width*height)));
-        // Compact canvases need a real supersampling margin: 1x/0.75x backing
-        // stores turn sub-pixel architectural edges into staircase-like pixels.
-        dpr=Math.max(compact?1.25:.75,dpr);
+        dpr=Math.max(.5,dpr);
         canvas.width=Math.round(width*dpr); canvas.height=Math.round(height*dpr);
         skyLayer.width=canvas.width;skyLayer.height=canvas.height;
         backgroundKey='';viewKey='';
@@ -1245,7 +1252,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         // Long, curved furrows rise and dip with the hills instead of forming a flat triangle.
         var furrows=windTerrain?windTerrain.furrows:[],hillContours=windTerrain?windTerrain.contours:[];
         if(!windTerrain){
-          var rowCount=quality==="low"?6:7,sampleCount=quality==="low"?12:18,rowStep=1.56/(rowCount-1);
+          var rowCount=detailMode==="low"?6:7,sampleCount=detailMode==="low"?12:18,rowStep=1.56/(rowCount-1);
           for(var row=0;row<rowCount;row++){
             var across=-.78+row*rowStep,zBase=windLand.centerZ+across*windLand.radiusZ;
             var halfWidth=windLand.radiusX*Math.sqrt(1-across*across)*.92,line=[];
@@ -1962,7 +1969,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var introRouteDistance=innerHeight*.45/maxScroll*(journeyEnd-sceneStart);
           introRibbonRange={start:Math.floor(start/.65)*.65,end:Math.min(routeEnd,i+introRouteDistance+12)};
         }
-        var cacheIndex=introLocked?-1:i,cacheView=introLocked?0:viewRevision;
+        var cacheIndex=introLocked?-1:Math.round(i/.65)*.65,cacheView=introLocked?0:viewRevision;
         var cached=ribbonCache[lane+1];
         if(cached&&cached.index===cacheIndex&&cached.view===cacheView)return cached.line;
         // All three conductors share the route samples, tangent and socket distances.
@@ -2012,7 +2019,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var stroke=screenSpace?strokeScreenPath:strokePath3D;
         var energyColors=[[0,158,235],[100,91,235],[145,205,35]];
         var speeds=[.23,.19,.21],offsets=[.08,.47,.76];
-        var lowQuality=quality==="low",pulseData=[];
+        var lowQuality=detailMode==="low",pulseData=[];
         for(var lane=0;lane<ribbons.length;lane++){
           var line=ribbons[lane];
           if(line.length<2)continue;
@@ -2181,7 +2188,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           particle.projected.x=p.x;particle.projected.y=p.y;particle.projected.scale=p.scale;
           var alongX=next.visible?next.x-p.x:1,alongY=next.visible?next.y-p.y:0;
           var alongLength=Math.hypot(alongX,alongY)||1,ux=alongX/alongLength,uy=alongY/alongLength;
-          var nx=-uy,ny=ux,span=Math.min(22,Math.max(8,p.scale*1.15)),boltSteps=quality==="low"?4:7;
+          var nx=-uy,ny=ux,span=Math.min(22,Math.max(8,p.scale*1.15)),boltSteps=detailMode==="low"?4:7;
           ctx.globalAlpha=.55*flash;
           var sprite=crossingSparkSprite([145,203,255]),spriteSize=32;
           ctx.drawImage(sprite,Math.round(p.x-spriteSize*.5),Math.round(p.y-spriteSize*.5),spriteSize,spriteSize);
@@ -2484,7 +2491,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.drawImage(glow,Math.round(head[0]-16),Math.round(head[1]-16),32,32);
         ctx.fillStyle='#fff7df';
         ctx.beginPath();ctx.arc(head[0],head[1],1.25,0,Math.PI*2);ctx.fill();
-        for(var spark=0;spark<(quality==="low"?4:8);spark++){
+        for(var spark=0;spark<(detailMode==="low"?4:8);spark++){
           var phase=(time*1.35+spark*.173+lane*.31)%1,angle=spark*2.399+lane*1.7;
           var distance=2+phase*(9+(spark%3)*4),dx=Math.cos(angle),dy=Math.sin(angle);
           ctx.globalAlpha=(1-phase)*(1-phase)*.85;ctx.strokeStyle=rgb(color);ctx.lineWidth=.65;
@@ -2562,8 +2569,31 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           settleUntil=timestamp+1800;
         }
         if(timestamp-lastRenderTime>=frameInterval||reduceMotion){
-          lastRenderTime=timestamp;
+          var overdue=timestamp-lastRenderTime;
+          var elapsedIntervals=lastRenderTime===-Infinity?1:Math.floor(overdue/frameInterval);
+          lastRenderTime=elapsedIntervals>0&&lastRenderTime!==-Infinity
+            ? lastRenderTime+elapsedIntervals*frameInterval
+            : timestamp;
+          var frameStart=performance.now();
           draw();
+          var frameCost=Math.max(0,performance.now()-frameStart);
+          frameCostWindow.push(frameCost);
+          if(frameCostWindow.length>=frameCostWindowSize){
+            var average=frameCostWindow.reduce(function(sum,cost){return sum+cost;},0)/frameCostWindow.length;
+            frameCostWindow.length=0;
+            if(detailMode!=="low"&&average>frameInterval*.82){
+              slowDetailWindows++;
+              stableDetailMs=0;
+              if(slowDetailWindows>=2){detailMode="low";slowDetailWindows=0;}
+            }else if(detailMode==="low"&&average<frameInterval*.52){
+              slowDetailWindows=0;
+              stableDetailMs+=frameInterval*frameCostWindowSize/1000;
+              if(initialDetailMode==="high"&&stableDetailMs>=6){detailMode="high";stableDetailMs=0;}
+            }else{
+              slowDetailWindows=Math.max(0,slowDetailWindows-1);
+              stableDetailMs=0;
+            }
+          }
         }
         var inMap=sceneStart+scrollProgress*(journeyEnd-sceneStart)>mapEntryIndex;
         if((introStartTime>0&&introProgress<1)||target!==scrollProgress||(!reduceMotion&&timestamp<settleUntil)||(!reduceMotion&&inMap&&mapBurnProgress<1))raf=requestAnimationFrame(tick);
@@ -2594,7 +2624,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function motionChanged(){reduceMotion=motionQuery.matches;update();}
       if(motionQuery.addEventListener)motionQuery.addEventListener('change',motionChanged);
       else motionQuery.addListener(motionChanged);
-      document.addEventListener("visibilitychange",visibilityChanged);addEventListener("scroll",update,{passive:true});addEventListener("resize",resize);resize();
+      document.addEventListener("visibilitychange",visibilityChanged);addEventListener("scroll",update,{passive:true});addEventListener("resize",scheduleResize);if(window.visualViewport)window.visualViewport.addEventListener("resize",scheduleResize);resize();
       if(!showLoaderAtStart){
         introProgress=1;introStartTime=performance.now();introStartScrollY=scrollY;
         introScrollDistance=0;sceneManuallyScrolled=true;document.body.classList.add("scene-ready");
