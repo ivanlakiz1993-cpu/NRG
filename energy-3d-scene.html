@@ -23,8 +23,8 @@
     .hero-menu-close { position: absolute; width: 17px; height: 17px; opacity: 0; transform: rotate(-90deg); transition: opacity .24s ease, transform .32s ease; }
     .hero-topbar.is-open .hero-menu-dots { opacity: 0; }
     .hero-topbar.is-open .hero-menu-close { opacity: 1; transform: rotate(0); }
-    .hero-menu-panel { position: absolute; top: calc(100% + 7.85px); left: -1px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 50px; width: 320px; height: 236px; padding: 15px; border: 1px solid #272727; border-radius: 20px; background: rgba(18,18,18,.2); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px rgba(255,255,255,.05), inset 0 -1px rgba(255,255,255,.025); color: #fff; font: 400 16px/normal Roboto, Arial, sans-serif; text-align: center; opacity: 0; visibility: hidden; transform: translateY(14px); pointer-events: none; transition: opacity .32s ease, transform .32s ease, visibility .32s; }
-    .hero-topbar.is-open .hero-menu-panel { opacity: 1; visibility: visible; transform: translateY(0); pointer-events: auto; }
+    .hero-menu-panel { position: absolute; z-index: 4; top: calc(3% + 72.85px); left: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 50px; width: 320px; height: 236px; padding: 15px; border: 1px solid #272727; border-radius: 20px; background: rgba(18,18,18,.2); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px rgba(255,255,255,.05), inset 0 -1px rgba(255,255,255,.025); color: #fff; font: 400 16px/normal Roboto, Arial, sans-serif; text-align: center; opacity: 0; visibility: hidden; transform: translate(-50%, 14px); pointer-events: none; transition: opacity .32s ease, transform .32s ease, visibility .32s; }
+    body.menu-open .hero-menu-panel { opacity: 1; visibility: visible; transform: translate(-50%, 0); pointer-events: auto; }
     .hero-menu-links, .hero-menu-contacts { display: flex; flex-direction: column; gap: 10px; align-items: center; }
     .hero-menu-contacts a { color: inherit; text-decoration: none; }
     .hero-menu-contacts a:hover, .hero-menu-contacts a:focus-visible { color: #76b72a; }
@@ -150,6 +150,7 @@
       var heroMenuPanel=document.getElementById('hero-menu-panel');
       function setHeroMenuOpen(open){
         heroTopbar.classList.toggle('is-open',open);
+        document.body.classList.toggle('menu-open',open);
         heroMenuToggle.setAttribute('aria-expanded',String(open));
         heroMenuToggle.setAttribute('aria-label',open?'Закрыть меню':'Открыть меню');
         heroMenuPanel.setAttribute('aria-hidden',String(!open));
