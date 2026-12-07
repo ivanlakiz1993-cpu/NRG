@@ -874,19 +874,18 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var span=Math.hypot(bottom[j][0]-bottom[i][0],bottom[j][2]-bottom[i][2]);
             var isFactoryPortal=building.final&&detail&&y0<.1&&span>35&&Math.max(...tops)>15&&Math.abs(bottom[i][2]-bottom[j][2])<.001&&(Math.abs(bottom[i][2]-z)<.08||Math.abs(bottom[i][2]-(z-100))<.08);
             if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
-              var windowStyle=building.final||building.office||building.refinedPair?2:building.variant%4;
+              var windowStyle=building.refinedPair?3:building.final||building.office?2:building.variant%4;
               var wideCylinderWindows=!building.final&&!building.refinedPair&&building.variant===4;
               var streetDoorEligible=!building.final&&building.blackBackground&&[0,6,7].indexOf(building.variant)>=0;
               var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
               var officeStreetSide=building.office&&Math.abs(bottom[i][0]-(x-w*.5))<.08&&Math.abs(bottom[j][0]-(x-w*.5))<.08;
-              var rows=building.office?2:Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
-              var cols=building.office?(officeStreetSide?3:2):building.refinedPair?1:Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
+              var rows=building.office?2:building.refinedPair?Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0)/4.6)):
+                Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
+              var cols=building.office?(officeStreetSide?3:2):building.refinedPair?(streetFacade?2:1):
+                Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
                 if(building.office&&!streetFacade&&!officeStreetSide)continue;
-                if(building.refinedPair){
-                  var selectedFace=building.variant===4?[0,1,3,5,8,10].includes(i):[0,6,12,18,24].includes(i);
-                  if(!selectedFace)continue;
-                }
+                if(building.refinedPair&&i>1)continue;
                 if(wideCylinderWindows&&i%2===1)continue;
                 var inset=wideCylinderWindows?-.18:(windowStyle===1||windowStyle===3)?.12:windowStyle===2?.12:.16;
                 var t0=(col+inset)/cols,t1=(col+1-inset)/cols;
@@ -901,8 +900,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*((col+.5)/cols);
                   bz=az;
                 }
-                var isRefinedDoor=building.refinedPair&&row===0&&col===0&&y0<.1&&
-                  (building.variant===4&&i===0||building.variant===5&&i===6);
+                var isRefinedDoor=building.refinedPair&&row===0&&col===0&&y0<.1&&footprintWidth>w*.6&&i===1;
                 if(isRefinedDoor){
                   var doorCentreX=(ax+bx)*.5,doorCentreZ=(az+bz)*.5;
                   ax=doorCentreX+(ax-doorCentreX)*.72;bx=doorCentreX+(bx-doorCentreX)*.72;
@@ -916,8 +914,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .05+windowRandom(lightSeed+8.7)*.45,
                   lightOn:building.office?(officeStreetSide&&(row===0&&col===0||row===1&&col===2)):
-                    building.refinedPair?(building.variant===4?(i===1&&row===1||i===3&&row===2):
-                      (i===6&&row===1&&y0<.1||i===12&&row===0&&y0>.1)):
+                    building.refinedPair?(building.variant===4?(y0>0&&(i===1&&row===1||i===0&&row===0&&col===0)):
+                      (y0>0&&(i===1&&row===2||i===0&&row===1&&col===1))):
                     !isStreetDoor&&(building.final||windowRandom(lightSeed+12.4)>.3),
                   lightFlicker:false,lightOnset:-1});
               }
@@ -968,6 +966,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var radius=(building.variant===0||building.variant===3||building.variant===5)?Math.min((r-l)*.14,1.25):0;
           if(radius>.2)roundBox(l,r,b,t,front,back,radius,detail);
           else prism([[l,front],[r,front],[r,back],[l,back]],b,t,detail);
+        }
+        function sharpBox(l,r,b,t,front,back,detail=true){
+          prism([[l,front],[r,front],[r,back],[l,back]],b,t,detail);
         }
         function vault(l,r,base,rise,front,back){
           if(building.final){
@@ -1056,6 +1057,16 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var vesselRings=[[20,.25],[21,1.8],[23,2],[33,2],[35,1.8],[36,.25]].map(p=>Array.from({length:32},(_,k)=>{var a=k/32*Math.PI*2;return [20+Math.cos(a)*p[1],3.6+Math.sin(a)*p[1],p[0]];}));
           curvedSkin(vesselRings,[20,3.6,28]);
           for(var sz of [24,32])box(18.5,21.5,0,1.85,sz+.5,sz-.5,false);
+        }else if(building.refinedPair){
+          // A small number of rectilinear masses carries the gridded facade without curved subdivisions.
+          if(building.variant===4){
+            sharpBox(-w*.6,w*.6,0,h*.22,.15,-d-.1,true);
+            sharpBox(-w*.43,w*.46,h*.22,h,-d*.1,-d*.88,true);
+          }else{
+            sharpBox(-w*.66,w*.53,0,h*.18,.1,-d,true);
+            sharpBox(-w*.31,w*.42,h*.18,h,-d*.08,-d*.92,true);
+            sharpBox(-w*.61,-w*.28,h*.18,h*.79,-d*.16,-d*.83,true);
+          }
         }else if(building.variant===0){
           // Terraced residential building: three real setbacks, not a box with a roof ornament.
           box(-w*.5,w*.5,0,h*.46,0,-d);
@@ -1078,8 +1089,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           box(w*.08,w*.53,1.7,h*.73,-d*.2,-d);
           box(-w*.06,w*.1,1.7,h*.73,-d*.15,-d,false);
         }else if(building.variant===4){
-          // Rounded corner office: the selected city pair uses broader facets and sparse glazing.
-          var footprint=[],segments=building.refinedPair?12:32;
+          // Rounded corner office with continuous curved glazing.
+          var footprint=[],segments=32;
           for(var k=0;k<segments;k++){var angle=k/segments*Math.PI*2;footprint.push([Math.cos(angle)*w*.52,-d*.5+Math.sin(angle)*d*.5])}
           prism(footprint,0,h,true);
           var crown=footprint.map(p=>[p[0]*.78,-d*.5+(p[1]+d*.5)*.78]);prism(crown,h,h+.65,false);
