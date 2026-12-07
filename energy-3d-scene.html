@@ -839,8 +839,17 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var edge=side<0?Math.min(...corridor):Math.max(...corridor);
         var x=edge+side*(7+w*.5+(block%2)*.8);
         var h=(7+(block*5+(side===1?4:0))%10)*2.2;
-        streetscape.push({x:x,z:z,w:w,depth:depth,h:h,side:side,variant:(block+(side===1?3:0))%8,seed:block*1.37+side,blackBackground:hasBlackBackgroundAt(x,z)});
+        streetscape.push({x:x,z:z,w:w,depth:depth,h:h,block:block,side:side,variant:(block+(side===1?3:0))%8,seed:block*1.37+side,blackBackground:hasBlackBackgroundAt(x,z)});
       }
+      // Replace the adjacent right-side cylindrical towers with one office footprint.
+      var officeFront=streetscape.find(b=>b.block===9&&b.side===1);
+      var officeRear=streetscape.find(b=>b.block===10&&b.side===1);
+      var officeLeft=Math.min(officeFront.x-officeFront.w*.52,officeRear.x-officeRear.w*.64);
+      var officeRight=Math.max(officeFront.x+officeFront.w*.52,officeRear.x+officeRear.w*.64);
+      streetscape=streetscape.filter(b=>b!==officeFront&&b!==officeRear);
+      streetscape.push({x:(officeLeft+officeRight)/2,z:officeFront.z,w:officeRight-officeLeft,
+        depth:officeFront.z-(officeRear.z-officeRear.depth),h:officeFront.h,side:1,variant:9,office:true,
+        seed:officeFront.seed,blackBackground:officeFront.blackBackground});
       function makeArchitecture(building){
         var faces=[],x=building.x,z=building.z,w=building.w,d=building.depth,h=building.h;
         function prism(footprint,y0,tops,detail){
@@ -864,13 +873,15 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var span=Math.hypot(bottom[j][0]-bottom[i][0],bottom[j][2]-bottom[i][2]);
             var isFactoryPortal=building.final&&detail&&y0<.1&&span>35&&Math.max(...tops)>15&&Math.abs(bottom[i][2]-bottom[j][2])<.001&&(Math.abs(bottom[i][2]-z)<.08||Math.abs(bottom[i][2]-(z-100))<.08);
             if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
-              var windowStyle=building.final?2:building.variant%4;
+              var windowStyle=building.final||building.office?2:building.variant%4;
               var wideCylinderWindows=!building.final&&building.variant===4;
               var streetDoorEligible=!building.final&&building.blackBackground&&[0,6,7].indexOf(building.variant)>=0;
               var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
-              var rows=Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
-              var cols=Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
+              var officeStreetSide=building.office&&Math.abs(bottom[i][0]-(x-w*.5))<.08&&Math.abs(bottom[j][0]-(x-w*.5))<.08;
+              var rows=building.office?2:Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
+              var cols=building.office?(officeStreetSide?3:2):Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
+                if(building.office&&!streetFacade&&!officeStreetSide)continue;
                 if(wideCylinderWindows&&i%2===1)continue;
                 var inset=wideCylinderWindows?-.18:(windowStyle===1||windowStyle===3)?.12:windowStyle===2?.12:.16;
                 var t0=(col+inset)/cols,t1=(col+1-inset)/cols;
@@ -891,7 +902,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   glowStrength:wideCylinderWindows?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .05+windowRandom(lightSeed+8.7)*.45,
-                  lightOn:!isStreetDoor&&(building.final||windowRandom(lightSeed+12.4)>.3),
+                  lightOn:building.office?(officeStreetSide&&(row===0&&col===0||row===1&&col===2)):!isStreetDoor&&(building.final||windowRandom(lightSeed+12.4)>.3),
                   lightFlicker:false,lightOnset:-1});
               }
             }
@@ -964,7 +975,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             prism([[x0,front],[x1,front],[x1,back],[x0,back]],base,[base+Math.sin(a)*rise,base+Math.sin(b)*rise,base+Math.sin(b)*rise,base+Math.sin(a)*rise],false);
           }
         }
-        if(building.variant===8){
+        if(building.office){
+          // A single chamfered office volume with an asymmetric sloping roof.
+          var cut=Math.min(w*.14,d*.1,1.8);
+          prism([[-w*.5+cut,0],[w*.5-cut,0],[w*.5,-cut],[w*.5,-d+cut],
+            [w*.5-cut,-d],[-w*.5+cut,-d],[-w*.5,-d+cut],[-w*.5,-cut]],0,
+            [h-1.6,h-1.6,h,h,h,h,h,h],true);
+        }else if(building.variant===8){
           // Long-span vaulted hall, rounded administration wing and an asymmetric service tower.
           roundBox(-29,22,0,20,0,-100,2.8,true);
           vault(-28,21,20,9,-2,-98);
