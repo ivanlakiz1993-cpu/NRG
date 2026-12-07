@@ -848,7 +848,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var officeRight=Math.max(officeFront.x+officeFront.w*.52,officeRear.x+officeRear.w*.64);
       streetscape=streetscape.filter(b=>b!==officeFront&&b!==officeRear);
       streetscape.push({x:(officeLeft+officeRight)/2+2.5,z:officeFront.z,w:officeRight-officeLeft,
-        depth:officeFront.z-(officeRear.z-officeRear.depth),h:officeFront.h*.7,side:1,variant:9,office:true,
+        depth:officeFront.z-(officeRear.z-officeRear.depth),h:10.5,side:1,variant:9,office:true,
         seed:officeFront.seed,blackBackground:officeFront.blackBackground});
       function makeArchitecture(building){
         var faces=[],x=building.x,z=building.z,w=building.w,d=building.depth,h=building.h;
@@ -896,9 +896,15 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*((col+.5)/cols);
                   bz=az;
                 }
+                var isOfficeDoor=building.office&&officeStreetSide&&row===0&&col===1;
+                if(isOfficeDoor){
+                  var centreZ=(az+bz)*.5,halfDoorDepth=Math.abs(bz-az)*.34;
+                  az=centreZ-halfDoorDepth;bz=centreZ+halfDoorDepth;
+                  wy=.08;wh=3.3;
+                }
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
-                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor,
+                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor||isOfficeDoor,
                   glowStrength:wideCylinderWindows?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .05+windowRandom(lightSeed+8.7)*.45,
@@ -1713,7 +1719,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             face.windows.forEach(function(pane){
               var amount=smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25);
               if(pane.door){
-                if(amount>.95)fillPolygon3D(pane.points,'#17191c',null,smoothstep((amount-.95)/.05)*leave);
+                if(amount>.95)fillPolygon3D(pane.points,building.office?'#242830':'#17191c',null,smoothstep((amount-.95)/.05)*leave);
                 return;
               }
               // Light a complete window row together so two mullioned halves never disagree.
@@ -1793,7 +1799,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(amount<=0)return;
               if(pane.door){
                 if(amount>.95){
-                  var doorAlpha=fade*contourTransition*.72;
+                  var doorAlpha=fade*(building.office?.9:contourTransition*.72);
                   var doorBottom=points[0].map((value,axis)=>(value+points[1][axis])*.5);
                   var doorTop=points[3].map((value,axis)=>(value+points[2][axis])*.5);
                   strokePath3D(closedPath(points),rgb(contourBase),doorAlpha,.85);
