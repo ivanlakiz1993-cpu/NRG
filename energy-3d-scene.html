@@ -1033,7 +1033,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var r=w*.4,footprint=roundedFootprint(-r,r,0,-d,Math.min(1.8,r*.5));
           var tops=footprint.map(p=>h+1+(p[0]/r)*.7);
           prism(footprint,0,tops,true);
-          roundBox(-r-.3,r+.3,0,1.1,.2,-d-.2,1.4,false);
         }else if(building.variant===2){
           // Low industrial pavilion with a flat clerestory and rooftop ventilation.
           box(-w*.65,w*.65,0,h*.43,0,-d);
@@ -1061,7 +1060,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var cap=foot.map(p=>[sx+(p[0]-sx)*1.18,-d*.72+(p[1]+d*.72)*1.18]);prism(cap,h*(stack?.82:1.03)-.2,h*(stack?.82:1.03)+.12,false);
           }
         }else if(building.variant===7){
-          // Process plant: cylindrical storage tanks, a pump house and a connecting service bridge.
+          // Process plant: cylindrical storage tanks and a pump house.
           box(-w*.75,w*.7,0,h*.18,.2,-d,false);
           for(var tank=0;tank<3;tank++){
             var sx=-w*.48+tank*w*.47,foot=[];
@@ -1069,12 +1068,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var th=h*(tank===1?.67:.49);prism(foot,h*.18,th,true);
             var cap=foot.map(p=>[sx+(p[0]-sx)*.92,-d*.5+(p[1]+d*.5)*.92]);prism(cap,th,th+.35,false);
           }
-          box(-w*.6,w*.6,h*.29,h*.32,-.45,-1.05,false);
         }else{
           // Curving campus: a broad capsule podium and a smaller offset oval upper wing.
           roundBox(-w*.64,w*.64,0,h*.43,0,-d,Math.min(d*.44,w*.35),true);
           roundBox(-w*.58,w*.16,h*.43,h*.86,-d*.15,-d+.4,Math.min(d*.32,w*.26),true);
-          roundBox(-w*.7,w*.69,1.35,1.6,.45,-1.8,.95,false);
         }
         var litPanes=faces.flatMap(face=>face.windows).filter(pane=>pane.lightOn);
         if(litPanes.length){
