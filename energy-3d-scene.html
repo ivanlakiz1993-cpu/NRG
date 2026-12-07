@@ -319,7 +319,7 @@
       var sceneTime=0;
       var frameInterval=1000/60;
       var lastRenderTime=-Infinity;
-      var quality="high",detailMode="",initialDetailMode="",adaptiveInitialized=false;
+      var quality="high",detailMode="",initialDetailMode="",adaptiveInitialized=false,desktopPerformanceMode=false;
       var frameCostWindow=[],frameCostWindowSize=24,slowDetailWindows=0,stableDetailMs=0;
       var motionQuery=window.matchMedia("(prefers-reduced-motion: reduce)");
       var reduceMotion=motionQuery.matches;
@@ -370,6 +370,16 @@
           var p=projected[i];left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
         }
         return right>=-margin&&left<=width+margin&&bottom>=-margin&&top<=height+margin;
+      }
+      function shouldDrawFineSurface(points){
+        if(!desktopPerformanceMode||detailMode!=="low")return true;
+        var projected=projectedPolygon(points);
+        if(!polygonOnScreen(projected,2))return false;
+        var left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+        for(var i=0;i<projected.length;i++){
+          var p=projected[i];left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
+        }
+        return (right-left)*(bottom-top)>=144;
       }
 
       function point(x, y, z) { return [x, y, z]; }
@@ -501,6 +511,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         width=nextWidth; height=nextHeight;
         var connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
         var mobile=matchMedia("(max-width: 700px), (pointer: coarse)").matches;
+        desktopPerformanceMode=width>700&&!matchMedia("(pointer: coarse)").matches;
         var cores=navigator.hardwareConcurrency||4;
         var limitedConnection=connection&&(connection.saveData||/[2]g/.test(connection.effectiveType||""));
         quality=(mobile||cores<=4||limitedConnection)?"low":"high";
@@ -1427,9 +1438,15 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           strokePaths3D(p.paths,rgb(contourBase),reveal*p.alpha,p.weight);
         }}
         // Paint the dam first, then the nearer cliffs over it so no far outlines leak through rock.
-        for(var panel=bankPanelEnd;panel<hydroPanels.length;panel+=(lowDetail?2:1))fillSurface3D(hydroPanels[panel].points,hydroPanels[panel].color,reveal);
+        for(var panel=bankPanelEnd;panel<hydroPanels.length;panel+=(lowDetail?2:1)){
+          var hydroPanel=hydroPanels[panel];
+          if(shouldDrawFineSurface(hydroPanel.points))fillSurface3D(hydroPanel.points,hydroPanel.color,reveal);
+        }
         drawPaths(1);
-        for(var panel=1;panel<bankPanelEnd;panel+=(lowDetail?3:1))fillSurface3D(hydroPanels[panel].points,hydroPanels[panel].color,reveal);
+        for(var panel=1;panel<bankPanelEnd;panel+=(lowDetail?3:1)){
+          var bankPanel=hydroPanels[panel];
+          if(shouldDrawFineSurface(bankPanel.points))fillSurface3D(bankPanel.points,bankPanel.color,reveal);
+        }
         drawPaths(0);
         fillSurface3D(hydroPanels[0].points,hydroPanels[0].color,reveal);
         drawMovingWater(reveal);
@@ -2134,7 +2151,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           building.detailPanels.forEach(function(item){
             var amount=detailAmount(grow,item.stage);
             // Subtle opaque shading separates the equipment from the black background.
-            if(amount>.01)fillSurface3D(item.points,item.color,amount);
+            if(amount>.01&&shouldDrawFineSurface(item.points))fillSurface3D(item.points,item.color,amount);
           });
           var detailIndex=0;
           building.detailPaths.forEach(function(path){
