@@ -1741,7 +1741,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             face.windows.forEach(function(pane){
               var amount=smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25);
               if(pane.door){
-                if(amount>.95)fillPolygon3D(pane.points,building.refinedPair?'#242830':'#17191c',null,smoothstep((amount-.95)/.05)*leave);
+                if(amount>.95)fillPolygon3D(pane.points,'#000000',null,smoothstep((amount-.95)/.05)*leave);
                 return;
               }
               // Light a complete window row together so two mullioned halves never disagree.
