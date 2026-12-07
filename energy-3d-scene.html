@@ -890,7 +890,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor,
                   glowStrength:wideCylinderWindows?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
-                  lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .1+windowRandom(lightSeed+8.7)*1.4,
+                  lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .05+windowRandom(lightSeed+8.7)*.45,
                   lightOn:!isStreetDoor&&(building.final||windowRandom(lightSeed+12.4)>.3),
                   lightFlicker:false,lightOnset:-1});
               }
