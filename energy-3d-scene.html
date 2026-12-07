@@ -540,12 +540,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
 
       // Shared reciprocal-depth buffer: every architectural stroke and ribbon uses it.
-      var depthBuffer=new Float32Array(0),depthWidth=0,depthHeight=0,depthScale=.5,depthKey=0;
+      var depthBuffer=new Float32Array(0),depthWidth=0,depthHeight=0,depthScale=.5,depthKey=0,depthDetailMode="";
       var depthView=-1,depthFaces=[],depthMinimum=new Float32Array(0),depthMinimumReady=new Uint8Array(0);
       var depthTiles=[],depthTileSize=8,depthTileColumns=0;
       var strokeCache=new WeakMap();
       var depthRevealThreshold=.08;
       function prepareDepth(queue){
+        var targetDepthScale=detailMode==="low"?.35:.5;
+        if(depthDetailMode!==detailMode){depthDetailMode=detailMode;depthScale=targetDepthScale;depthView=-1;}
         var faces=queue.filter(e=>e.grow>=depthRevealThreshold).map(e=>e.face.points);
         if(depthView===viewRevision&&faces.length===depthFaces.length&&faces.every((face,i)=>face===depthFaces[i]))return;
         depthView=viewRevision;depthFaces=faces;depthKey++;
@@ -1374,15 +1376,16 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function drawMovingWater(reveal){
         var time=reduceMotion?0:performance.now()*.001;
         // Broken, lengthwise surface currents replace evenly spaced cross-river stripes.
-        for(var current=0;current<7;current++){
+        var lowDetail=detailMode==="low";
+        for(var current=0;current<(lowDetail?4:7);current++){
           var flow=[];
-          for(var x=192;x<=344;x+=6){
+          for(var x=192;x<=344;x+=(lowDetail?10:6)){
             var z=-216+current*9.8+Math.sin(x*.095-time*1.4+current*1.7)*1.15+Math.sin(x*.19+current)*.38;
             flow.push([x,.16+Math.sin(x*.21-time*2+current)*.065,z]);
           }
           strokePath3D(flow,rgb(contourBase),reveal*(.13+(current%3)*.035),.5);
         }
-        for(var fleck=0;fleck<54;fleck++){
+        for(var fleck=0;fleck<(lowDetail?24:54);fleck++){
           var speed=3.8+(fleck%5)*.8;
           var distance=((fleck*19.7-time*speed)%150+150)%150;
           var fx=193+distance,fz=-216+(fleck*37%64)+Math.sin(time*.65+fleck)*.7;
@@ -1399,14 +1402,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           strokePath3D(eddy,rgb(contourBase),reveal*.26,.55);
         }
         // Arcing 3D jets drop from the mouths into a shallow, turbulent plunge pool.
-        for(var jetIndex=0;jetIndex<outletStreams.length;jetIndex++){
+        for(var jetIndex=0;jetIndex<outletStreams.length;jetIndex+=(lowDetail?2:1)){
           var jet=outletStreams[jetIndex];
           strokePath3D(jet,rgb(contourBase),reveal*.26,.65);
           var phase=(time*.75+jetIndex*.137)%1,start=Math.floor(phase*11);
           strokePath3D(jet.slice(start,start+5),rgb(contourGlint),reveal*.59,.8);
         }
         // Whitewater fans outward from the turbine outlets and travels downstream.
-        for(var outlet=0;outlet<4;outlet++)for(var spray=0;spray<3;spray++){
+        for(var outlet=0;outlet<4;outlet++)for(var spray=0;spray<(lowDetail?2:3);spray++){
           var cycle=((time*(5+spray*.55)+spray*7.2+outlet*3.7)%34+34)%34;
           var sx=345-cycle,spread=cycle*.16;
           var sz=-219+outlet*23+(spray-1)*(.9+spread*.28);
@@ -1416,15 +1419,17 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function drawHydroScene(head){
         var reveal=smoothstep((head[0]-188)/72);
         if(reveal<=0)return;
+        var lowDetail=detailMode==="low";
         function drawPaths(group){for(var index=0;index<hydroStrokeGroups[group].length;index++){
           var p=hydroStrokeGroups[group][index];
+          if(lowDetail&&p.weight<.6&&index%2!==0)continue;
           if(p.weight>=1)strokePaths3D(p.paths,rgb(contourHalo),reveal*p.alpha*.12,p.weight+.75);
           strokePaths3D(p.paths,rgb(contourBase),reveal*p.alpha,p.weight);
         }}
         // Paint the dam first, then the nearer cliffs over it so no far outlines leak through rock.
-        for(var panel=bankPanelEnd;panel<hydroPanels.length;panel++)fillSurface3D(hydroPanels[panel].points,hydroPanels[panel].color,reveal);
+        for(var panel=bankPanelEnd;panel<hydroPanels.length;panel+=(lowDetail?2:1))fillSurface3D(hydroPanels[panel].points,hydroPanels[panel].color,reveal);
         drawPaths(1);
-        for(var panel=1;panel<bankPanelEnd;panel++)fillSurface3D(hydroPanels[panel].points,hydroPanels[panel].color,reveal);
+        for(var panel=1;panel<bankPanelEnd;panel+=(lowDetail?3:1))fillSurface3D(hydroPanels[panel].points,hydroPanels[panel].color,reveal);
         drawPaths(0);
         fillSurface3D(hydroPanels[0].points,hydroPanels[0].color,reveal);
         drawMovingWater(reveal);
@@ -1771,7 +1776,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               }
             });
             if(litWindows.length){
-              drawWindowGlows(points,litWindows);
+              if(detailMode!=="low")drawWindowGlows(points,litWindows);
               litWindows.forEach(function(pane){
                 drawWindowLight(pane.points,pane.color,pane.alpha,false,pane.face,pane.glowStrength,true);
               });
@@ -1790,8 +1795,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(!shimmer||shimmer.key!==gradientKey){
               var gradient=ctx.createLinearGradient(gradientX-gradientSpan,gradientY+gradientSpan*.3,
                 gradientX+gradientSpan,gradientY-gradientSpan*.3);
-              for(var band=0;band<=36;band++){
-                var t=band/36,wave=Math.pow(.5+.5*Math.cos((t*1.35-gradientPhase)*Math.PI*2),9);
+              var bandCount=detailMode==="low"?12:36;
+              for(var band=0;band<=bandCount;band++){
+                var t=band/bandCount,wave=Math.pow(.5+.5*Math.cos((t*1.35-gradientPhase)*Math.PI*2),9);
                 gradient.addColorStop(t,rgb(mixColor(contourBase,contourGlint,wave)));
               }
               shimmer={key:gradientKey,gradient:gradient};face.shimmerGradient=shimmer;
@@ -1868,7 +1874,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           if(!batch){batch=[];factoryGlowBatches.set(pane.face,batch);}
           batch.push(pane);
         });
-        factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
+        if(detailMode!=="low")factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
         factoryWindows.forEach(function(pane){
           drawWindowLight(pane.points,pane.color,pane.alpha,true,pane.face,pane.glowStrength,true);
           strokePath3D(closedPath(pane.points),rgb(contourBase),.85,.7);
@@ -2130,7 +2136,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             // Subtle opaque shading separates the equipment from the black background.
             if(amount>.01)fillSurface3D(item.points,item.color,amount);
           });
+          var detailIndex=0;
           building.detailPaths.forEach(function(path){
+            if(detailMode==="low"&&path.weight<.5&&detailIndex++%3!==0)return;
             var points=partialPath3D(path.points,detailAmount(grow,path.stage));
             if(path.weight>=.75)strokePath3D(points,rgb(contourHalo),.14,1.5);
             strokePath3D(points,rgb(contourBase),.82*path.alpha,path.weight);
