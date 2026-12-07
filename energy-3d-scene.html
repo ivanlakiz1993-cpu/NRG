@@ -839,7 +839,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var edge=side<0?Math.min(...corridor):Math.max(...corridor);
         var x=edge+side*(7+w*.5+(block%2)*.8);
         var h=(7+(block*5+(side===1?4:0))%10)*2.2;
-        streetscape.push({x:x,z:z,w:w,depth:depth,h:h,block:block,side:side,variant:(block+(side===1?3:0))%8,seed:block*1.37+side,blackBackground:hasBlackBackgroundAt(x,z)});
+        streetscape.push({x:x,z:z,w:w,depth:depth,h:h,block:block,side:side,variant:(block+(side===1?3:0))%8,
+          refinedPair:side===-1&&(block===4||block===5),seed:block*1.37+side,blackBackground:hasBlackBackgroundAt(x,z)});
       }
       // Replace the adjacent right-side cylindrical towers with one office footprint.
       var officeFront=streetscape.find(b=>b.block===9&&b.side===1);
@@ -873,15 +874,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var span=Math.hypot(bottom[j][0]-bottom[i][0],bottom[j][2]-bottom[i][2]);
             var isFactoryPortal=building.final&&detail&&y0<.1&&span>35&&Math.max(...tops)>15&&Math.abs(bottom[i][2]-bottom[j][2])<.001&&(Math.abs(bottom[i][2]-z)<.08||Math.abs(bottom[i][2]-(z-100))<.08);
             if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
-              var windowStyle=building.final||building.office?2:building.variant%4;
-              var wideCylinderWindows=!building.final&&building.variant===4;
+              var windowStyle=building.final||building.office||building.refinedPair?2:building.variant%4;
+              var wideCylinderWindows=!building.final&&!building.refinedPair&&building.variant===4;
               var streetDoorEligible=!building.final&&building.blackBackground&&[0,6,7].indexOf(building.variant)>=0;
               var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
               var officeStreetSide=building.office&&Math.abs(bottom[i][0]-(x-w*.5))<.08&&Math.abs(bottom[j][0]-(x-w*.5))<.08;
               var rows=building.office?2:Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
-              var cols=building.office?(officeStreetSide?3:2):Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
+              var cols=building.office?(officeStreetSide?3:2):building.refinedPair?1:Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
                 if(building.office&&!streetFacade&&!officeStreetSide)continue;
+                if(building.refinedPair){
+                  var selectedFace=building.variant===4?[0,1,3,5,8,10].includes(i):[0,6,12,18,24].includes(i);
+                  if(!selectedFace)continue;
+                }
                 if(wideCylinderWindows&&i%2===1)continue;
                 var inset=wideCylinderWindows?-.18:(windowStyle===1||windowStyle===3)?.12:windowStyle===2?.12:.16;
                 var t0=(col+inset)/cols,t1=(col+1-inset)/cols;
@@ -896,13 +901,24 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*((col+.5)/cols);
                   bz=az;
                 }
+                var isRefinedDoor=building.refinedPair&&row===0&&col===0&&y0<.1&&
+                  (building.variant===4&&i===0||building.variant===5&&i===6);
+                if(isRefinedDoor){
+                  var doorCentreX=(ax+bx)*.5,doorCentreZ=(az+bz)*.5;
+                  ax=doorCentreX+(ax-doorCentreX)*.72;bx=doorCentreX+(bx-doorCentreX)*.72;
+                  az=doorCentreZ+(az-doorCentreZ)*.72;bz=doorCentreZ+(bz-doorCentreZ)*.72;
+                  wy=.08;wh=3.15;
+                }
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
-                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor,
+                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,door:isStreetDoor||isRefinedDoor,
                   glowStrength:wideCylinderWindows?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .05+windowRandom(lightSeed+8.7)*.45,
-                  lightOn:building.office?(officeStreetSide&&(row===0&&col===0||row===1&&col===2)):!isStreetDoor&&(building.final||windowRandom(lightSeed+12.4)>.3),
+                  lightOn:building.office?(officeStreetSide&&(row===0&&col===0||row===1&&col===2)):
+                    building.refinedPair?(building.variant===4?(i===1&&row===1||i===3&&row===2):
+                      (i===6&&row===1&&y0<.1||i===12&&row===0&&y0>.1)):
+                    !isStreetDoor&&(building.final||windowRandom(lightSeed+12.4)>.3),
                   lightFlicker:false,lightOnset:-1});
               }
             }
@@ -1062,8 +1078,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           box(w*.08,w*.53,1.7,h*.73,-d*.2,-d);
           box(-w*.06,w*.1,1.7,h*.73,-d*.15,-d,false);
         }else if(building.variant===4){
-          // Rounded corner office: a faceted cylindrical footprint with continuous curved glazing.
-          var footprint=[];for(var k=0;k<32;k++){var angle=k/32*Math.PI*2;footprint.push([Math.cos(angle)*w*.52,-d*.5+Math.sin(angle)*d*.5])}
+          // Rounded corner office: the selected city pair uses broader facets and sparse glazing.
+          var footprint=[],segments=building.refinedPair?12:32;
+          for(var k=0;k<segments;k++){var angle=k/segments*Math.PI*2;footprint.push([Math.cos(angle)*w*.52,-d*.5+Math.sin(angle)*d*.5])}
           prism(footprint,0,h,true);
           var crown=footprint.map(p=>[p[0]*.78,-d*.5+(p[1]+d*.5)*.78]);prism(crown,h,h+.65,false);
         }else if(building.variant===6){
@@ -1713,7 +1730,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             face.windows.forEach(function(pane){
               var amount=smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25);
               if(pane.door){
-                if(amount>.95)fillPolygon3D(pane.points,'#17191c',null,smoothstep((amount-.95)/.05)*leave);
+                if(amount>.95)fillPolygon3D(pane.points,building.refinedPair?'#242830':'#17191c',null,smoothstep((amount-.95)/.05)*leave);
                 return;
               }
               // Light a complete window row together so two mullioned halves never disagree.
@@ -1793,7 +1810,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(amount<=0)return;
               if(pane.door){
                 if(amount>.95){
-                  var doorAlpha=fade*contourTransition*.72;
+                  var doorAlpha=fade*(building.refinedPair?.9:contourTransition*.72);
                   var doorBottom=points[0].map((value,axis)=>(value+points[1][axis])*.5);
                   var doorTop=points[3].map((value,axis)=>(value+points[2][axis])*.5);
                   strokePath3D(closedPath(points),rgb(contourBase),doorAlpha,.85);
