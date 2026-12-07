@@ -847,8 +847,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var officeLeft=Math.min(officeFront.x-officeFront.w*.52,officeRear.x-officeRear.w*.64);
       var officeRight=Math.max(officeFront.x+officeFront.w*.52,officeRear.x+officeRear.w*.64);
       streetscape=streetscape.filter(b=>b!==officeFront&&b!==officeRear);
-      streetscape.push({x:(officeLeft+officeRight)/2,z:officeFront.z,w:officeRight-officeLeft,
-        depth:officeFront.z-(officeRear.z-officeRear.depth),h:officeFront.h,side:1,variant:9,office:true,
+      streetscape.push({x:(officeLeft+officeRight)/2+2.5,z:officeFront.z,w:officeRight-officeLeft,
+        depth:officeFront.z-(officeRear.z-officeRear.depth),h:officeFront.h*.7,side:1,variant:9,office:true,
         seed:officeFront.seed,blackBackground:officeFront.blackBackground});
       function makeArchitecture(building){
         var faces=[],x=building.x,z=building.z,w=building.w,d=building.depth,h=building.h;
