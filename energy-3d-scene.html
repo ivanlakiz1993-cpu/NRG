@@ -379,7 +379,7 @@
         for(var i=0;i<projected.length;i++){
           var p=projected[i];left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
         }
-        return (right-left)*(bottom-top)>=144;
+        return (right-left)*(bottom-top)>=400;
       }
 
       function point(x, y, z) { return [x, y, z]; }
