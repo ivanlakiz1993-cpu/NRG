@@ -854,7 +854,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var x=edge+side*(7+w*.5+(block%2)*.8);
         var h=(7+(block*5+(side===1?4:0))%10)*2.2*(profile===1?1.2:profile===4?.88:1);
         streetscape.push({x:x,z:z,w:w,depth:depth,h:h,block:block,side:side,variant:variant,
-          lineGlazing:block===0&&side===1,archWindows:(block+(side===1?1:0))%3===0,
+          lineGlazing:block===0&&side===1,
           facadeFrameStyle:(block*3+(side===1?2:0))%5,
           refinedPair:side===-1&&(block===4||block===5),businessTower:(block+(side===1?3:0))%8===7,
           seed:block*1.37+side,blackBackground:hasBlackBackgroundAt(x,z)});
@@ -937,21 +937,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
                 var isDoor=isStreetDoor||isRefinedDoor||isBusinessDoor||isOfficeDoor;
                 var panePoints=[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]];
-                var archWindow=!isDoor&&!lineGlazing&&!curtainWall&&building.archWindows&&row===0&&col%2===0&&y0<.1;
-                if(archWindow){
-                  var spring=wy+wh*.68,arch=[];
-                  for(var archStep=0;archStep<=8;archStep++){
-                    var archT=archStep/8;
-                    arch.push([
-                      panePoints[1][0]+(panePoints[0][0]-panePoints[1][0])*archT,
-                      spring+wh*.32*Math.sin(Math.PI*archT),
-                      panePoints[1][2]+(panePoints[0][2]-panePoints[1][2])*archT
-                    ]);
-                  }
-                  panePoints=[panePoints[0],panePoints[1]].concat(arch);
-                }
                 windows.push({points:panePoints,row:row,col:col,style:windowStyle,frameStyle:frameStyle,frameInset:frameInset,
-                  revealInset:inset,lineGlazing:lineGlazing,curtainWall:curtainWall,arch:archWindow,door:isDoor,
+                  revealInset:inset,lineGlazing:lineGlazing,curtainWall:curtainWall,door:isDoor,
                   glowStrength:curtainWall?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .02+windowRandom(lightSeed+8.7)*.18,
@@ -975,7 +962,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 var paneInset=zoneWidth*.075,wx0=zone[0]+paneInset,wx1=zone[1]-paneInset;
                 var wy=facadeRow?14.2:9.05,wh=2.75;
                 var lightSeed=building.seed*31+facadeRow*7.3+zoneIndex*1.9,shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
-                windows.push({points:[[wx0,wy,wallZ],[wx1,wy,wallZ],[wx1,wy+wh,wallZ],[wx0,wy+wh,wallZ]],row:facadeRow,col:zoneIndex,style:2,
+                var panePoints=[[wx0,wy,wallZ],[wx1,wy,wallZ],[wx1,wy+wh,wallZ],[wx0,wy+wh,wallZ]];
+                windows.push({points:panePoints,row:facadeRow,col:zoneIndex,style:2,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:.05+windowRandom(lightSeed+8.7)*.35,lightOn:true,lightFlicker:false,lightOnset:-1});
               });
@@ -983,7 +971,15 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               sections.forEach(function(section){
                 // Each section owns its glazing: shared panes used to be rotated twice.
                 var sectionWindows=windows.filter(function(pane){var paneX=pane.points.map(p=>p[0]),paneY=pane.points.map(p=>p[1]);return Math.max(...paneX)>section[0]&&Math.min(...paneX)<section[1]&&Math.max(...paneY)>section[2]&&Math.min(...paneY)<section[3];}).map(function(pane){
-                  return Object.assign({},pane,{points:pane.points.map(p=>[Math.max(section[0],Math.min(section[1],p[0])),Math.max(section[2],Math.min(section[3],p[1])),p[2]])});
+                  var points=pane.points.map(p=>[Math.max(section[0],Math.min(section[1],p[0])),Math.max(section[2],Math.min(section[3],p[1])),p[2]]);
+                  var insetX=(points[1][0]-points[0][0])*.055,insetY=(points[3][1]-points[0][1])*.12;
+                  var glass=points.map(function(p,index){
+                    var xInset=index===0||index===3?insetX:-insetX;
+                    var yInset=index<2?insetY:-insetY;
+                    return [p[0]+xInset,p[1]+yInset,p[2]+.08];
+                  });
+                  return Object.assign({},pane,{points:points,glass:glass,
+                    reveal:points.map(function(point,index){return [point,glass[index]];})});
                 });
                 face([[section[0],section[2],wallZ],[section[1],section[2],wallZ],[section[1],section[3],wallZ],[section[0],section[3],wallZ]],sectionWindows);
                 faces[faces.length-1].twoSided=true;
@@ -1051,6 +1047,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           roundBox(-42,-29,0,14,3,-18,3,true);
           roundBox(22,33,0,36,-4,-24,2.4,true);
           roundBox(-7,8,20,33,-14,-29,3.4,true);
+          for(var portalZ of [0,-100]){
+            var reliefStart=faces.length;
+            for(var pierX of [-9.15,9.15]){
+              prism([[pierX-.48,portalZ-.16],[pierX+.48,portalZ-.16],
+                [pierX+.48,portalZ+.28],[pierX-.48,portalZ+.28]],0,18.5,false);
+            }
+            faces.slice(reliefStart).forEach(function(relief){relief.factoryRelief=true;});
+          }
           // Raised landing shelves span both side runs and bridge the entrance overhead.
           box(-28.5,-8.2,6.6,7.0,2.3,-1,false);
           box(-8.2,8.2,6.6,7.0,2.3,-1,false);
@@ -1195,7 +1199,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(!building.final)faces.forEach(function(face){
           face.windows.forEach(function(pane){
             if(pane.door){pane.lightOn=false;return;}
-            if(pane.curtainWall||pane.lineGlazing||pane.arch)return;
+          if(pane.curtainWall||pane.lineGlazing)return;
             var p=pane.points,centre=p.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/p.length),[0,0,0]);
             var inset=pane.frameInset*(width<700?.78:1);
             pane.glass=p.map(point=>point.map((value,axis)=>centre[axis]+(value-centre[axis])*(axis===1?1-inset:1-inset*.8)));
@@ -1219,9 +1223,22 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(b.final){
           function rotate(p){return [84-p[2],p[1],-185+p[0]];}
           b.faces.forEach(function(face){
+            face.windows.forEach(function(pane){
+              if(pane.glass||pane.door||pane.curtainWall||pane.lineGlazing)return;
+              var centre=pane.points.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/pane.points.length),[0,0,0]);
+              var normalLength=Math.hypot(...face.normal)||1;
+              pane.glass=pane.points.map(function(point){
+                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.9+face.normal[axis]/normalLength*.045);
+              });
+              pane.reveal=pane.points.map(function(point,index){return [point,pane.glass[index]];});
+            });
             face.points=face.points.map(rotate);face.mid=rotate(face.mid);
             var n=face.normal;face.normal=[-n[2],n[1],n[0]];
-            face.windows.forEach(pane=>pane.points=pane.points.map(rotate));
+            face.windows.forEach(function(pane){
+              pane.points=pane.points.map(rotate);
+              if(pane.glass)pane.glass=pane.glass.map(rotate);
+              if(pane.reveal)pane.reveal=pane.reveal.map(function(path){return path.map(rotate);});
+            });
           });
         }
         var vertices=b.faces.flatMap(f=>f.points);
@@ -1847,7 +1864,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(brightness>0&&amount>.95){
                 var paneAlpha=brightness*smoothstep((amount-.95)/.05)*leave;
                 if(windowVisible(pane.points)){
-                  var lit={points:pane.glass||pane.points,face:face.points,color:pane.lightColor,alpha:paneAlpha,glowStrength:pane.glowStrength||.55};
+                  var lit={points:pane.glass||pane.points,outline:pane.points,reveal:pane.reveal||[],
+                    face:face.points,color:pane.lightColor,alpha:paneAlpha,glowStrength:pane.glowStrength||.55};
                   if(building.final)factoryWindows.push(lit);
                   else litWindows.push(lit);
                 }
@@ -1965,7 +1983,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(detailMode!=="low")factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
         factoryWindows.forEach(function(pane){
           drawWindowLight(pane.points,pane.color,pane.alpha,true,pane.face,pane.glowStrength,true);
-          strokePath3D(closedPath(pane.points),rgb(contourBase),.85,.7);
+          strokePath3D(closedPath(pane.outline),rgb(contourBase),.82,.85);
+          if(detailMode!=="low"){
+            strokePaths3D(pane.reveal,rgb(contourBase),.68,.7);
+            strokePath3D(closedPath(pane.points),rgb(contourGlint),.76,.7);
+          }
         });
         active.forEach(function(building){if(building.final)drawFactoryDetails(building,head,lightNow,insideFactory);});
       }
@@ -2311,10 +2333,27 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         return a.map((v,j)=>v+(b[j]-v)*t);
       }
       var wireColors=[[0,117,190],[40,53,130],[118,183,42]];
-      function drawInnerCurrent(ribbons,time,screenSpace){
+      var mapCableGradients=new Map();
+      function mapCableFadeAlpha(y,fadeRange){
+        if(!fadeRange||y<=fadeRange.startY)return 1;
+        return 1-smoothstep((y-fadeRange.startY)/(fadeRange.endY-fadeRange.startY));
+      }
+      function drawInnerCurrent(ribbons,time,screenSpace,fadeRange){
         var reveal=smoothstep(scrollProgress/.025);
         if(reveal<=0)return;
         var stroke=screenSpace?strokeScreenPath:strokePath3D;
+        function fadeStyle(color){
+          if(!fadeRange||!screenSpace)return color;
+          var key=[color,fadeRange.startY,fadeRange.endY,width,height].join("|"),gradient=mapCableGradients.get(key);
+          if(gradient)return gradient;
+          gradient=ctx.createLinearGradient(0,fadeRange.startY,0,fadeRange.endY);
+          gradient.addColorStop(0,color);gradient.addColorStop(.35,color);gradient.addColorStop(1,"rgba(0,0,0,0)");
+          if(mapCableGradients.size>48)mapCableGradients.clear();
+          mapCableGradients.set(key,gradient);return gradient;
+        }
+        function strokeCurrent(points,color,alpha,lineWidth){
+          stroke(points,fadeStyle(color),alpha,lineWidth);
+        }
         var energyColors=[[0,158,235],[100,91,235],[145,205,35]];
         var speeds=[.23,.19,.21],offsets=[.08,.47,.76];
         var lowQuality=detailMode==="low",pulseData=[];
@@ -2323,7 +2362,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           if(line.length<2)continue;
           var conductorWeight=(width<700?.78:1)*(lane===0?1.2:lane===1?.82:.9);
           var color=energyColors[lane];
-          stroke(line,rgb(mixColor(color,[225,244,255],.28)),
+          strokeCurrent(line,rgb(mixColor(color,[225,244,255],.28)),
             (.68+(lane===0?.04:0))*reveal,1.55*conductorWeight);
           var length=line.length-1;
           var weight=(width<700?.78:1)*(lane===0?1.2:lane===1?.82:.9);
@@ -2367,8 +2406,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.globalCompositeOperation='lighter';
         for(var laneData=0;laneData<pulseData.length;laneData++){
           var data=pulseData[laneData],beamColor=rgb(mixColor(energyColors[laneData],[235,248,255],.28));
-          stroke(data.line,beamColor,reveal*(lowQuality?.08:.1),lowQuality?5:6.5);
-          stroke(data.line,beamColor,reveal*(lowQuality?.16:.19),lowQuality?2:2.4);
+          strokeCurrent(data.line,beamColor,reveal*(lowQuality?.08:.1),lowQuality?5:6.5);
+          strokeCurrent(data.line,beamColor,reveal*(lowQuality?.16:.19),lowQuality?2:2.4);
         }
         ctx.restore();
 
@@ -2391,14 +2430,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 }
               }
               if(layer===0){
-                ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.24:.22);ctx.strokeStyle=data.haloColor;
+                ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.24:.22);ctx.strokeStyle=fadeStyle(data.haloColor);
                 ctx.lineWidth=(lowQuality?6:8)*data.weight;
               }else if(layer===1){
                 ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.9:.84);
-                ctx.strokeStyle=lowQuality?data.coreColor:style.tone;
+                ctx.strokeStyle=fadeStyle(lowQuality?data.coreColor:style.tone);
                 ctx.lineWidth=(lowQuality?2:2.7)*data.weight;
               }else{
-                ctx.globalAlpha=style.hot*style.fade*.86*reveal*data.pulses[pulseIndex].fade;ctx.strokeStyle='rgb(255,255,255)';
+                ctx.globalAlpha=style.hot*style.fade*.86*reveal*data.pulses[pulseIndex].fade;ctx.strokeStyle=fadeStyle('rgb(255,255,255)');
                 ctx.lineWidth=.85*data.weight;
               }
               ctx.stroke();
@@ -2416,7 +2455,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 projectedHead.visible=false;
             }
             if(projectedHead.visible){
-              ctx.globalAlpha=reveal*data.pulses[pulseIndex].fade;ctx.fillStyle='#fff';ctx.beginPath();
+              ctx.globalAlpha=reveal*data.pulses[pulseIndex].fade*(screenSpace?mapCableFadeAlpha(projectedHead.y,fadeRange):1);ctx.fillStyle='#fff';ctx.beginPath();
               ctx.arc(projectedHead.x,projectedHead.y,Math.max(1.2,2*data.weight),0,Math.PI*2);ctx.fill();
             }
           }
@@ -2518,7 +2557,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var mapLayers=[],mapLayerKey='',mapRegionImages=[],mapPoweredLayer=null,mapBloomLayer=null;
       var mapCountries=[],mapBurnLanes=[],mapBurnProgress=0,mapBurnLastTime=0;
       var mapBurnDuration=2;
-      var mapEntryCache=null;
       var mapReady=Promise.all([
         new Promise(function(resolve){
           mapImage.onload=function(){mapLoaded=true;mapLayerKey='';resolve(true);if(typeof update==='function')update();};
@@ -2545,7 +2583,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       });
       function prepareMapContours(){
         if(!mapDocument)return;
-        mapCountries=[];mapEntryCache=null;var lanes=[[],[],[]];
+        mapCountries=[];var lanes=[[],[],[]];
         mapDocument.querySelectorAll('g[id^="RU-"]').forEach(function(group){
           var use=group.querySelector('use'),href=use&&(use.getAttribute('href')||use.getAttributeNS('http://www.w3.org/1999/xlink','href'));
           var source=href&&mapDocument.getElementById(href.slice(1));
@@ -2617,7 +2655,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           // Contact must not reposition or extend the cable tips.
           handoff:smoothstep((index-mapRiseEnd)/(mapWorldClearIndex-mapRiseEnd)),
           darkness:smoothstep((index-mapWorldClearIndex+8)/8),
-          absorb:smoothstep(power/.12),
+          absorb:smoothstep(power/.18),
           power:power
         };
       }
@@ -2625,54 +2663,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var w=Math.min(width*.98,height*.96*1177/731.722),h=w*731.722/1177;
         return {x:(width-w)*.5,y:(height-h)*.5,w:w,h:h,scale:w/1177};
       }
-      function mapEntryPoints(layout){
-        var key=[width,height,layout.x,layout.y,layout.scale,mapCountries.length].join();
-        if(mapEntryCache&&mapEntryCache.key===key)return mapEntryCache.points;
-        var gap=Math.max(12,Math.min(20,width*.013));
-        var y=height-Math.max(20,Math.min(36,height*.045));
-        var points=[0,1,2].map(function(lane){
-          return [width*.5+(lane-1)*gap,y];
-        });
-        mapEntryCache={key:key,points:points};return points;
+      function mapCableTargets(layout){
+        var fade=mapCableFadeRange(layout),y=fade.startY+Math.min(1,Math.max(.1,(fade.endY-fade.startY)*.05));
+        return [0,1,2].map(function(lane){return [layout.x+layout.w*(.42+lane*.08),y];});
       }
-      var mapIndicatorSprites=new Map();
-      function mapIndicatorSprite(lane,color,powerStep){
-        var key=lane+":"+powerStep,sprite=mapIndicatorSprites.get(key);
-        if(sprite)return sprite;
-        var power=powerStep/8,center=24,radius=5;
-        sprite=document.createElement("canvas");sprite.width=48;sprite.height=48;
-        var spriteContext=sprite.getContext("2d");
-        var halo=spriteContext.createRadialGradient(center,center,radius,center,center,radius*3.2);
-        halo.addColorStop(0,rgb(color,.24*power));halo.addColorStop(1,rgb(color,0));
-        spriteContext.fillStyle=halo;spriteContext.beginPath();spriteContext.arc(center,center,radius*3.2,0,Math.PI*2);spriteContext.fill();
-        var bezel=spriteContext.createLinearGradient(center-radius,center-radius-2,center+radius,center+radius+2);
-        bezel.addColorStop(0,'#77828e');bezel.addColorStop(.23,'#39424d');
-        bezel.addColorStop(.52,'#11171e');bezel.addColorStop(.8,'#4c5662');bezel.addColorStop(1,'#202831');
-        spriteContext.fillStyle='#020305';spriteContext.beginPath();spriteContext.arc(center,center+.6,radius+2.2,0,Math.PI*2);spriteContext.fill();
-        spriteContext.fillStyle=bezel;spriteContext.beginPath();spriteContext.arc(center,center,radius+1.7,0,Math.PI*2);spriteContext.fill();
-        spriteContext.fillStyle='#070a0e';spriteContext.beginPath();spriteContext.arc(center,center,radius+.5,0,Math.PI*2);spriteContext.fill();
-        var lens=spriteContext.createRadialGradient(center-radius*.25,center-radius*.3,0,center,center,radius);
-        lens.addColorStop(0,rgb(mixColor(color,[242,249,255],.12+power*.43)));
-        lens.addColorStop(.5,rgb(mixColor([8,11,17],color,.2+power*.7)));
-        lens.addColorStop(1,rgb(mixColor([3,5,9],color,.1+power*.28)));
-        spriteContext.fillStyle=lens;spriteContext.beginPath();spriteContext.arc(center,center,radius,0,Math.PI*2);spriteContext.fill();
-        spriteContext.strokeStyle='rgba(233,243,255,.38)';spriteContext.lineWidth=.65;
-        spriteContext.beginPath();spriteContext.arc(center,center,radius*.78,Math.PI*1.12,Math.PI*1.78);spriteContext.stroke();
-        spriteContext.fillStyle='rgba(245,250,255,.38)';spriteContext.beginPath();
-        spriteContext.ellipse(center-radius*.28,center-radius*.36,radius*.26,radius*.13,-.35,0,Math.PI*2);spriteContext.fill();
-        mapIndicatorSprites.set(key,sprite);return sprite;
-      }
-      function drawMapIndicators(state,layout){
-        var visibility=smoothstep((state.handoff-.8)/.2);
-        if(visibility<=0)return;
-        var power=smoothstep(state.power/.035),radius=Math.max(3.5,Math.min(5,width*.003));
-        ctx.save();ctx.globalAlpha=visibility;
-        mapEntryPoints(layout).forEach(function(point,lane){
-          var x=point[0],y=point[1],color=lane===1?[118,106,247]:wireColors[lane];
-          var sprite=mapIndicatorSprite(lane,color,Math.round(power*8)),size=Math.round(48*radius/5);
-          ctx.drawImage(sprite,Math.round(x-size*.5),Math.round(y-size*.5),size,size);
-        });
-        ctx.restore();
+      function mapCableFadeRange(layout){
+        var bottom=layout.y+layout.h,gap=height-bottom;
+        return {startY:bottom,endY:bottom+Math.min(layout.h*.1,Math.max(1,gap-6))};
       }
       function mapRaster(source,color,layout){
         var layer=document.createElement('canvas'),scale=dpr;
@@ -2722,13 +2719,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.stroke();ctx.restore();
       }
       function mapCablePoint(lane,t,layout,entries){
-        var entry=(entries||mapEntryPoints(layout))[lane];
+        var entry=(entries||mapCableTargets(layout))[lane];
         return [entry[0],height*1.12+(entry[1]-height*1.12)*t];
       }
       function mapCables(ribbons,state,layout){
         if(state.absorb>=1)return [[],[],[]];
-        var entries=mapEntryPoints(layout);
-        // Finish alignment before the lamps fade in; no tips pass above them.
+        var entries=mapCableTargets(layout);
+        // Settle the conductors beneath the map before their gradient fade begins.
         var alignment=smoothstep(state.handoff/.8);
         return ribbons.map(function(line,lane){
           var visible=[];
@@ -2831,14 +2828,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         var layout=mapLayout();
         if(finale.handoff>0){
-          drawInnerCurrent(mapCables(ribbons,finale,layout),time,true);
+          drawInnerCurrent(mapCables(ribbons,finale,layout),time,true,mapCableFadeRange(layout));
         }else{
           drawInnerCurrent(ribbons,time);drawCrossingSparks(ribbons,time);
         }
         if(finale.handoff>0){
           if(finale.handoff===1&&finale.absorb<1)maskMapLand(layout);
           if(finale.power>0)drawMapContours(finale,layout);
-          drawMapIndicators(finale,layout);
         }
       }
       function render(time) { draw(time); }

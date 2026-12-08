@@ -28,8 +28,8 @@ $checks = @'
         var firstRight=streetscape.find(building=>building.block===0&&building.side===1);
         var firstRightGlass=firstRight.faces.flatMap(face=>face.windows).filter(pane=>pane.lineGlazing);
         check(firstRightGlass.length>0&&firstRightGlass.every(pane=>pane.row>0&&!pane.glass&&!pane.door),'First right building has wide line-only upper glazing and a separate entrance');
-        var archedPanes=streetscape.flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>pane.arch);
-        check(archedPanes.length>0&&archedPanes.every(pane=>pane.points.length===11&&!pane.glass),'Selected lower windows have arched heads');
+        var streetPanes=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>!pane.door&&!pane.curtainWall&&!pane.lineGlazing);
+        check(streetPanes.length>0&&streetPanes.every(pane=>pane.points.length===4&&!pane.arch),'All street windows use standard rectangular glazing');
         var insetProfiles=streetscape.filter(building=>building.facadeFrameStyle!==undefined).map(building=>building.facadeFrameStyle);
         check(new Set(insetProfiles).size>=4&&insetProfiles.every(style=>style>=0&&style<5),'Window reveals are shallow and vary between buildings');
         var streetDoors=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>pane.door);
@@ -54,6 +54,10 @@ $checks = @'
         check(detailAmount(1,.99)===1,'Late workshop details finish revealing');
         var panes=finalFactory.faces.flatMap(f=>f.windows);
         check(new Set(panes).size===panes.length,'Facade sections do not share mutable windows');
+        var recessedPanes=panes.filter(pane=>pane.glass&&pane.reveal);
+        check(recessedPanes.length>0&&recessedPanes.every(pane=>pane.glass.length===4&&pane.reveal.length===4&&pane.reveal.every(path=>path.length===2)),'Workshop windows have recessed glass and four-sided reveals '+recessedPanes.length+'/'+panes.length);
+        var factoryReliefFaces=finalFactory.faces.filter(face=>face.factoryRelief).length;
+        check(factoryReliefFaces>=20,'Workshop portal walls have lightweight raised support piers '+factoryReliefFaces);
         check(finalFactory.faces.every(f=>f.windows.every(w=>w.points.every(p=>p.every((v,axis)=>v>=Math.min(...f.points.map(q=>q[axis]))-.001&&v<=Math.max(...f.points.map(q=>q[axis]))+.001)))),'Every pane stays inside its own facade');
         moveTo(80);
         check(factoryPower(84,0)===0,'Facade stays dark before energy reaches entrance');
@@ -142,7 +146,7 @@ $checks = @'
         performance.now=realNow;reduceMotion=false;
         moveTo(355);captures.push({name:'dam-ascent',image:canvas.toDataURL('image/png')});
         scrollProgress=sceneProgressAt(mapRiseEnd);draw();captures.push({name:'dam-crest',image:canvas.toDataURL('image/png')});
-        check(mapFinaleState(mapRiseEnd).handoff===0,'Indicator lamps stay hidden during the dam ascent');
+        check(mapFinaleState(mapRiseEnd).handoff===0,'Map cable handoff stays hidden during the dam ascent');
         var cameraPoses=[];
         for(var poseIndex of [nearestRouteIndex(349,-185),nearestRouteIndex(355,-185),mapRiseEnd,mapWorldClearIndex,routeEnd]){
           camera(poseIndex);cameraPoses.push({x:cameraX,y:cameraY,z:cameraZ,forward:cameraForward.slice(),focal:focal});
@@ -176,16 +180,20 @@ $checks = @'
         check(Math.abs(layout.w/layout.h-1177/731.722)<.00001,'Figma map keeps its original aspect ratio');
         scrollProgress=sceneProgressAt(mapEntryIndex);draw();captures.push({name:'map-connected',image:canvas.toDataURL('image/png')});
         var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(mapEntryIndex),layout);
-        var entries=mapEntryPoints(layout);
+        var entries=mapCableTargets(layout);
         var appearing=mapCables(lanes.map(l=>buildRibbon(mapRiseEnd+30,l)),{handoff:.81,absorb:0},layout);
-        check(appearing.every((line,lane)=>line.every(p=>p[1]>=entries[lane][1]-.001)&&Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001),'Streams terminate inside the lamps from their first visible frame, without overshoot');
+        check(appearing.every((line,lane)=>line.every(p=>p[1]>=entries[lane][1]-.001)&&Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001),'Streams continue beneath the map from their first visible frame, without overshoot');
         var beforeEntry=mapCables(lanes.map(l=>buildRibbon(mapWorldClearIndex,l)),mapFinaleState(mapWorldClearIndex),layout);
-        check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already meet the lamps before contact without extending then shortening');
-        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&Math.abs(entries[1][0]-width*.5)<.001,'Every conductor enters its own lamp at bottom centre');
-        check(entries.every(p=>p[1]>height*.9&&p[1]<height-10)&&entries[0][0]<entries[1][0]&&entries[1][0]<entries[2][0],'Three separate lamps stay inside the bottom safe margin');
-        check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=40.001&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle stays parallel without spreading before entry');
-        var lampSamples=[0,1].map(power=>{ctx.save();ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);drawMapIndicators({handoff:1,power:power},layout);ctx.restore();return entries.map(p=>Array.from(ctx.getImageData(Math.round(p[0]*dpr),Math.round(p[1]*dpr),1,1).data).slice(0,3));});
-        check(lampSamples[1].every((pixel,lane)=>pixel.reduce((sum,v)=>sum+v,0)>lampSamples[0][lane].reduce((sum,v)=>sum+v,0)),'All three lamp lenses brighten when the streams arrive');
+        check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already pass beneath the map before contact without extending then shortening');
+        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&entries.every(p=>p[1]>layout.y+layout.h),'All conductors disappear below the map rather than ending at indicators');
+        check(entries[0][0]<entries[1][0]&&entries[1][0]<entries[2][0]&&entries[0][0]>layout.x&&entries[2][0]<layout.x+layout.w,'Cable ends stay spaced within the map width');
+        check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=layout.w*.161&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle stays parallel beneath the map');
+        var fadeRange=mapCableFadeRange(layout);
+        var targetY=fadeRange.startY+Math.min(1,Math.max(.1,(fadeRange.endY-fadeRange.startY)*.05));
+        check(entries.every(p=>p[1]===targetY&&p[1]>layout.y+layout.h&&p[1]<height),'Cable fade endpoints stay visible beneath the map at every viewport size');
+        check(mapCableFadeAlpha(fadeRange.startY,fadeRange)===1&&Math.abs(mapCableFadeAlpha((fadeRange.startY+fadeRange.endY)*.5,fadeRange)-.5)<.001&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0,'Cable lines fade smoothly into darkness beneath the map');
+        check(mapCableFadeAlpha(entries[0][1],fadeRange)>.9,'Cable tips fade only after entering the map edge');
+        check(typeof drawMapIndicators==='undefined','Final map has no separate cable indicator lamps');
         mapBurnProgress=0;mapBurnLastTime=1000;advanceMapBurn(journeyEnd,1100);
         check(mapBurnProgress>0&&mapBurnProgress<.06,'Fast scrolling cannot instantly reveal the map');
         scrollProgress=target=1;mapBurnProgress=0;mapBurnLastTime=performance.now();tick(performance.now()+16);
@@ -193,7 +201,7 @@ $checks = @'
         function simulateBurn(fps,seconds=1){mapBurnProgress=0;mapBurnLastTime=1;for(var frame=1;frame<=fps*seconds;frame++)advanceMapBurn(mapEntryIndex+1,1+frame*1000/fps);return mapBurnProgress;}
         var burn30=simulateBurn(30),burn120=simulateBurn(120);
         check(Math.abs(burn30-.5)<.002&&Math.abs(burn30-burn120)<.002,'Parallel reveal completes in two seconds without additional scrolling');
-        simulateBurn(60,.25);check(mapFinaleState(mapEntryIndex+1).absorb===1,'Cable bundle disappears under the map within a quarter second');
+        simulateBurn(60,.4);check(mapFinaleState(mapEntryIndex+1).absorb===1,'Cable bundle fades beneath the map within 0.4 seconds');
         var counts=[];
         for(var progress of [.04,.3,.65,1]){
           scrollProgress=sceneProgressAt(routeEnd+400*progress);mapBurnProgress=progress;mapBurnLastTime=performance.now();draw();
