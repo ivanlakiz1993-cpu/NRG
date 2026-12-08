@@ -1871,7 +1871,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var time=reduceMotion?0:performance.now()*.00035;
         var lightNow=performance.now();
         var insideFactory=cameraX>84&&cameraX<184&&cameraZ>-214&&cameraZ<-163;
-        var queue=[],active=[],factoryWindows=[];
+        var queue=[],active=[],factoryWindows=[],factoryFrames=[];
         function faceDepth(face){return (face.mid[0]-cameraX)*cameraForward[0]+(face.mid[1]-cameraY)*cameraForward[1]+(face.mid[2]-cameraZ)*cameraForward[2]}
         function panePower(building,pane){
           var data=geometryData(pane.points);
@@ -1930,6 +1930,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               }
               if(amount>.95&&pane.glass){
                 fillPolygon3D(pane.points,'#000000',null,leave*.8);
+                if(building.final&&windowVisible(pane.points)){
+                  factoryFrames.push({outline:pane.points,glass:pane.glass,reveals:pane.reveal,alpha:fade*leave});
+                }
               }
               // Light a complete window row together.
               var light=panePower(building,pane);
@@ -2054,11 +2057,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(detailMode!=="low")factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
         factoryWindows.forEach(function(pane){
           drawWindowLight(pane.points,pane.color,pane.alpha,false,pane.face,pane.glowStrength,true,false);
-          strokePath3D(closedPath(pane.outline),'#050505',.96,compactViewport?3:3.4);
-          strokePath3D(closedPath(pane.outline),'#d7e3e8',.9,compactViewport?1.25:1.5);
-          strokePaths3D(pane.reveal,'#c8d6dd',.88,compactViewport?1:1.2);
-          strokePath3D(closedPath(pane.points),'#eef4f6',.82,compactViewport?.9:1.1);
         });
+        factoryFrames.forEach(function(frame){
+          strokePath3D(closedPath(frame.outline),'#050505',frame.alpha*.96,compactViewport?3:3.4);
+          strokePath3D(closedPath(frame.outline),'#d7e3e8',frame.alpha*.9,compactViewport?1.25:1.5);
+          strokePaths3D(frame.reveals,'#c8d6dd',frame.alpha*.88,compactViewport?1:1.2);
+          strokePath3D(closedPath(frame.glass),'#eef4f6',frame.alpha*.82,compactViewport?.9:1.1);
+        });
+        finalFactory.visibleFrameCount=factoryFrames.length;
         active.forEach(function(building){if(building.final)drawFactoryDetails(building,head,lightNow,insideFactory);});
       }
       function prepareFactoryDetails(building){

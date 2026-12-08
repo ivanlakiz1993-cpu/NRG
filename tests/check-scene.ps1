@@ -50,6 +50,29 @@ $checks = @'
         var recessedStreetOpenings=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>!pane.curtainWall&&!pane.lineGlazing);
         var invalidRecessedOpenings=recessedStreetOpenings.filter(pane=>!pane.glass||!pane.reveal||pane.reveal.length!==2||!pane.revealEdges||pane.revealEdges.length!==2||pane.reveal.some(path=>!path||path.length!==5||path[0]!==path[4]));
         check(recessedStreetOpenings.length>0&&invalidRecessedOpenings.length===0,'Windows and doors use two camera-facing recessed reveals '+invalidRecessedOpenings.length+'/'+recessedStreetOpenings.length+' '+invalidRecessedOpenings.slice(0,2).map(p=>[p.door,p.points].join(':')).join(','));
+        var cameraGeometryMismatches=[],cameraGeometryStep=Math.max(1,Math.floor((journeyEnd-sceneStart)/64));
+        for(var cameraIndex=sceneStart;cameraIndex<=journeyEnd;cameraIndex+=cameraGeometryStep){
+          camera(cameraIndex);
+          streetscape.forEach(building=>building.faces.forEach(face=>face.windows.forEach(pane=>{
+            if(pane.curtainWall||pane.lineGlazing)return;
+            updateOpeningGeometry(pane,face);
+            if(!pane.glass||pane.reveal.length!==2||pane.revealEdges.length!==2){cameraGeometryMismatches.push(cameraIndex);return;}
+            var centre=pane.points.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/4),[0,0,0]);
+            var widthAxis=pane.points[1].map((value,axis)=>value-pane.points[0][axis]);
+            var heightAxis=pane.points[3].map((value,axis)=>value-pane.points[0][axis]);
+            var openingWidth=Math.hypot(...widthAxis),openingHeight=Math.hypot(...heightAxis);
+            var cameraOffset=[cameraX-centre[0],cameraY-centre[1],cameraZ-centre[2]];
+            var sideDot=cameraOffset.reduce((sum,value,axis)=>sum+value*widthAxis[axis]/openingWidth,0);
+            var verticalDot=cameraOffset.reduce((sum,value,axis)=>sum+value*heightAxis[axis]/openingHeight,0);
+            var glass=pane.glass.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/4),[0,0,0]);
+            var normalLength=Math.hypot(...face.normal);
+            var inset=(glass[0]-centre[0])*face.normal[0]+(glass[1]-centre[1])*face.normal[1]+(glass[2]-centre[2])*face.normal[2];
+            if(pane.revealEdges[0]!== (sideDot>=0?1:3)||pane.revealEdges[1]!== (verticalDot>=0?2:0)||inset>=-.1*normalLength)
+              cameraGeometryMismatches.push(cameraIndex);
+          })));
+        }
+        check(cameraGeometryMismatches.length===0,'Window reveals track camera position from scene start through map approach '+cameraGeometryMismatches.slice(0,5).join(','));
+        camera(sceneStart);
         var insetProfiles=streetscape.filter(building=>building.facadeFrameStyle!==undefined).map(building=>building.facadeFrameStyle);
         check(new Set(insetProfiles).size>=4&&insetProfiles.every(style=>style>=0&&style<5),'Window reveals are shallow and vary between buildings');
         var streetDoors=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>pane.door);
@@ -102,6 +125,7 @@ $checks = @'
         check(hidden.visible&&!visibleAt(hidden.x,hidden.y,1/hidden.depth),'Front wall occludes the left machine housing');
         captures.push({name:'approach',image:canvas.toDataURL('image/png')});
         var savedLightMotion=reduceMotion;reduceMotion=true;moveTo(99);
+        check(finalFactory.visibleFrameCount>0,'Unlit workshop windows still draw complete recessed frames');
         captures.push({name:'powered-facade',image:canvas.toDataURL('image/png')});
         var litFactoryPanes=finalFactory.faces.flatMap(face=>face.windows).filter(pane=>{
           var centreX=pane.points.reduce((sum,point)=>sum+point[0]/pane.points.length,0);
