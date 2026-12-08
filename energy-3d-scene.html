@@ -1170,28 +1170,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           sharpBox(w*.14,w*.49,h*.43,h*.65,-d*.22,-d*.76,true);
           sharpBox(-w*.42,-w*.04,h*.86,h*.94,-d*.27,-d*.7,false);
         }
-        // A projecting mass replaces the wall behind it, including any old window opening.
-        if(!building.final)faces.forEach(function(face){
-          var axis=Math.abs(face.normal[0])>Math.abs(face.normal[2])?0:2;
-          var outward=Math.sign(face.normal[axis]);
-          if(!outward||Math.abs(face.normal[1])>Math.abs(face.normal[axis]))return;
-          face.windows=face.windows.filter(function(pane){
-            var paneMin=Math.min(...pane.points.map(p=>p[axis])),paneMax=Math.max(...pane.points.map(p=>p[axis]));
-            var lateral=axis===0?2:0;
-            var paneLeft=Math.min(...pane.points.map(p=>p[lateral])),paneRight=Math.max(...pane.points.map(p=>p[lateral]));
-            var paneBottom=pane.points[0][1],paneTop=pane.points[2][1];
-            return !faces.some(function(other){
-              if(other===face||other.points.length!==4||Math.abs(other.normal[axis])<Math.abs(other.normal[1])||
-                Math.sign(other.normal[axis])!==outward)return false;
-              var depth=other.points.reduce((sum,p)=>sum+p[axis],0)/4;
-              if(outward*(depth-(paneMin+paneMax)*.5)<.09)return false;
-              var left=Math.min(...other.points.map(p=>p[lateral])),right=Math.max(...other.points.map(p=>p[lateral]));
-              var bottom=Math.min(...other.points.map(p=>p[1])),top=Math.max(...other.points.map(p=>p[1]));
-              return Math.min(right,paneRight)-Math.max(left,paneLeft)>.18&&
-                Math.min(top,paneTop)-Math.max(bottom,paneBottom)>.18;
-            });
-          });
-        });
+        // Keep rear-wall panes; the depth buffer hides them only from the current viewpoint.
         if(!building.final)faces.forEach(function(face){
           face.windows.forEach(function(pane){
             if(pane.door){pane.lightOn=false;return;}

@@ -21,6 +21,18 @@ $checks = @'
       function moveTo(x){var index=nearestRouteIndex(x,-185,originalRouteEnd);scrollProgress=sceneProgressAt(index);draw();}
       try{
         check(width===viewport[0]&&height===viewport[1],'Exact requested canvas viewport');
+        var savedMotion=reduceMotion,sceneClock=performance.now,reverseWindowMismatches=[];
+        reduceMotion=true;performance.now=function(){return 10000;};
+        function resetWindowState(){streetscape.forEach(function(building){building.faces.forEach(function(face){face.windows.forEach(function(pane){pane.lightOnset=-1;});});});}
+        for(var x=0;x<=184;x+=8){
+          resetWindowState();moveTo(x);var forwardWindowFrame=canvas.toDataURL();
+          moveTo(x+18);
+          for(var reverseX=x+17;reverseX>=x;reverseX--)moveTo(reverseX);
+          var reverseWindowFrame=canvas.toDataURL();
+          if(forwardWindowFrame!==reverseWindowFrame)reverseWindowMismatches.push(x);
+        }
+        check(reverseWindowMismatches.length===0,'Building windows and frames redraw consistently after reverse scrolling '+reverseWindowMismatches.join(','));
+        performance.now=sceneClock;reduceMotion=savedMotion;
         prepareFactoryDetails(finalFactory);
         check(finalFactory.detailPanels.length>30,'Solid workshop equipment and shell exist');
         check(finalFactory.interiorLamps.length===6,'All six current workshop light fixtures');
