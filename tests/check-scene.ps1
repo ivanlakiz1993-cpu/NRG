@@ -24,7 +24,8 @@ $checks = @'
         var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower);
         var curtainWallPanes=curtainWallBuildings.flatMap(building=>building.faces.flatMap(face=>face.windows));
         var towerPanes=streetscape.filter(building=>building.businessTower).flatMap(building=>building.faces.flatMap(face=>face.windows));
-        check(curtainWallPanes.length>0&&curtainWallPanes.every(pane=>pane.curtainWall&&!pane.glass)&&towerPanes.every(pane=>!pane.curtainWall),'Rounded facade uses large unframed glass panels');
+        check(curtainWallPanes.length>0&&curtainWallPanes.every(pane=>pane.curtainWall&&!pane.glass&&pane.row===0)&&towerPanes.every(pane=>!pane.curtainWall),'Rounded facade uses full-height unframed glass panels');
+        check(streetscape.filter(building=>!building.final).every(building=>building.faces.every(face=>face.windows.every(pane=>!pane.door))),'Street windows are not replaced with overlapping auto-doors');
         var savedMotion=reduceMotion,sceneClock=performance.now,reverseWindowMismatches=[];
         reduceMotion=true;performance.now=function(){return 10000;};
         function resetWindowState(){streetscape.forEach(function(building){building.faces.forEach(function(face){face.windows.forEach(function(pane){pane.lightOnset=-1;});});});}
