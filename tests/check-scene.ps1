@@ -23,13 +23,12 @@ $checks = @'
         check(width===viewport[0]&&height===viewport[1],'Exact requested canvas viewport');
         check(compactViewport===(width<=900||matchMedia('(pointer: coarse)').matches),'Tablet and mobile rendering profile is selected');
         camera(sceneStart);
-        if(portraitMobile){
-          check(Math.abs(focal-height*1.05)<.01,'Portrait phone starts with a closer building view');
-          camera(sceneStart+120);
-          check(Math.abs(focal-baseFocal)<.01,'Portrait opening zoom eases back to the regular scene framing');
-        }
+        check(focal===baseFocal&&Math.abs(baseFocal-Math.min(width,height)*1.16)<.01,'All viewports use the same normalized camera framing');
+        check(cameraZ===at(sceneStart)[2]+22&&cameraTrailDistance===32,'Camera starts at the desktop cable distance');
+        camera(sceneStart+120);
+        check(focal===baseFocal&&cameraTrailDistance===32,'Camera framing and trail distance stay fixed after the opening');
         var compactCheckIndex=100;camera(compactCheckIndex);prepareView();
-        if(compactViewport)check(compactLineScale<1&&cameraZ===at(compactCheckIndex)[2]+24,'Compact view uses thinner lines and only a slight camera retreat');
+        if(compactViewport)check(compactLineScale<1&&cameraZ===at(compactCheckIndex)[2]+22,'Compact view keeps desktop camera distance while reducing render detail');
         var onscreenBuildings=streetscape.filter(building=>!building.final&&geometryOnScreen(building.screenBoundsPoints,36)).length;
         if(compactViewport)check(onscreenBuildings<streetscape.filter(building=>!building.final).length,'Off-screen buildings are culled on compact displays ('+onscreenBuildings+')');
         var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower);
@@ -186,6 +185,9 @@ $checks = @'
           camera(poseIndex);cameraPoses.push({x:cameraX,y:cameraY,z:cameraZ,forward:cameraForward.slice(),focal:focal});
         }
         check(cameraPoses.every(p=>Math.abs(p.x-cameraPoses[0].x)<.00001&&Math.abs(p.z+185)<.00001&&p.focal===cameraPoses[0].focal),'Camera keeps the reference distance without moving closer or farther during ascent');
+        check(cameraPoses.every(p=>Math.abs(p.x-304)<.00001&&Math.abs(p.z+185)<.00001)&&cameraTrailDistance===45,'Final camera follows the same world-space path on every viewport');
+        var finalClearY=64+Math.min(width,height)*.54*(damFaceX(-315,56)+11-304)/baseFocal;
+        check(Math.abs(cameraPoses[4].y-Math.max(7.2+Math.max(0,at(routeEnd)[1]-3),finalClearY))<.00001,'Final camera lift uses consistent world-space height across aspect ratios');
         check(cameraPoses.every(p=>Math.abs(p.forward[0]-1)<.00001&&Math.abs(p.forward[1])+Math.abs(p.forward[2])<.00001),'Camera stays frontal without pitching or turning at the end');
         check(cameraPoses.every((p,index)=>index===0||p.y>=cameraPoses[index-1].y),'Camera movement is a monotonic vertical lift');
         check(Math.abs(cameraPoses[3].y-cameraPoses[4].y)<.00001,'Camera holds still after rising above the dam');
