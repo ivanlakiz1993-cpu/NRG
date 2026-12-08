@@ -1645,7 +1645,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         data.visibilityKey=depthKey;return data.visible;
       }
       function windowLightAmount(pane,power,now,early){
-        var startThreshold=early ? .55 : .75,stableThreshold=early ? .72 : .88;
+        if(!early){
+          // City windows respond to cable position, including fast and reverse scrolling.
+          return pane.lightOn?pane.lightOpacity*smoothstep((power-(.25+pane.lightDelay*.3))/.35):0;
+        }
+        var startThreshold=.55,stableThreshold=.72;
         if(!pane.lightOn||power<startThreshold){pane.lightOnset=-1;return 0;}
         if(power<stableThreshold)return 0;
         if(pane.lightOnset<0)pane.lightOnset=now;
@@ -1737,7 +1741,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         function panePower(building,pane){
           var data=geometryData(pane.points);
           if(data.centreX===undefined)data.centreX=pane.points.reduce((sum,p)=>sum+p[0]/pane.points.length,0);
-          return insideFactory?0:building.final?factoryPower(data.centreX-5,pane.row):smoothstep((building.z-head[2]+1.8-.07*pane.row)/1.2);
+          return insideFactory?0:building.final?factoryPower(data.centreX-5,pane.row):smoothstep((building.z-head[2]+5.5-.07*pane.row)/1.2);
         }
         streetscape.forEach(function(building){
           var ahead=building.routeIndex===undefined?head[2]-building.z:building.routeIndex-currentRouteIndex;
