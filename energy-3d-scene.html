@@ -1925,13 +1925,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(amount>.95){
                   var doorRevealAlpha=smoothstep((amount-.95)/.05)*leave;
                   fillPolygon3D(pane.points,'#000000',null,doorRevealAlpha);
-                  pane.reveal.forEach(path=>fillPolygon3D(path,'#252b2f',null,doorRevealAlpha));
                 }
                 return;
               }
               if(amount>.95&&pane.glass){
                 fillPolygon3D(pane.points,'#000000',null,leave*.8);
-                pane.reveal.forEach(path=>fillPolygon3D(path,'#252b2f',null,leave*.9));
               }
               // Light a complete window row together.
               var light=panePower(building,pane);
