@@ -23,13 +23,12 @@ $checks = @'
         check(width===viewport[0]&&height===viewport[1],'Exact requested canvas viewport');
         check(compactViewport===(width<=900||matchMedia('(pointer: coarse)').matches),'Tablet and mobile rendering profile is selected');
         camera(sceneStart);
-        if(portraitMobile){
-          check(Math.abs(focal-height*1.05)<.01,'Portrait phone starts with a closer building view');
-          camera(sceneStart+120);
-          check(Math.abs(focal-baseFocal)<.01,'Portrait opening zoom eases back to the regular scene framing');
-        }
+        var initialFocal=focal;
+        camera(sceneStart+120);
+        check(focal===initialFocal,'Camera focal length stays fixed while following the cables');
+        if(portraitMobile)check(cameraZ===at(sceneStart+120)[2]+24,'Portrait phone follows the cables without camera pullback');
         var compactCheckIndex=100;camera(compactCheckIndex);prepareView();
-        if(compactViewport)check(compactLineScale<1&&cameraZ===at(compactCheckIndex)[2]+24,'Compact view uses thinner lines and only a slight camera retreat');
+        if(compactViewport)check(compactLineScale<1&&cameraZ===at(compactCheckIndex)[2]+24,'Compact view uses thinner lines and retains its camera offset');
         var onscreenBuildings=streetscape.filter(building=>!building.final&&geometryOnScreen(building.screenBoundsPoints,36)).length;
         if(compactViewport)check(onscreenBuildings<streetscape.filter(building=>!building.final).length,'Off-screen buildings are culled on compact displays ('+onscreenBuildings+')');
         var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower);
@@ -42,6 +41,12 @@ $checks = @'
         var streetPanes=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>!pane.door&&!pane.curtainWall&&!pane.lineGlazing);
         check(streetPanes.length>0&&streetPanes.every(pane=>pane.points.length===4&&!pane.arch),'All street windows use standard rectangular glazing');
         streetscape.filter(building=>!building.final).forEach(building=>building.faces.forEach(face=>face.windows.forEach(pane=>updateOpeningGeometry(pane,face))));
+        var streetOpeningFaces=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows.filter(pane=>!pane.curtainWall&&!pane.lineGlazing).map(pane=>({pane:pane,face:face}))));
+        check(streetOpeningFaces.every(({pane,face})=>{
+          var outer=pane.points.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/4),[0,0,0]);
+          var glass=pane.glass.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/4),[0,0,0]);
+          return (glass[0]-outer[0])*face.normal[0]+(glass[1]-outer[1])*face.normal[1]+(glass[2]-outer[2])*face.normal[2]<-.1*Math.hypot(...face.normal);
+        }),'Street window glass is recessed along the facade normal');
         var recessedStreetOpenings=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>!pane.curtainWall&&!pane.lineGlazing);
         var invalidRecessedOpenings=recessedStreetOpenings.filter(pane=>!pane.glass||!pane.reveal||pane.reveal.length!==2||!pane.revealEdges||pane.revealEdges.length!==2||pane.reveal.some(path=>!path||path.length!==5||path[0]!==path[4]));
         check(recessedStreetOpenings.length>0&&invalidRecessedOpenings.length===0,'Windows and doors use two camera-facing recessed reveals '+invalidRecessedOpenings.length+'/'+recessedStreetOpenings.length+' '+invalidRecessedOpenings.slice(0,2).map(p=>[p.door,p.points].join(':')).join(','));
@@ -72,6 +77,12 @@ $checks = @'
         check(detailAmount(1,.99)===1,'Late workshop details finish revealing');
         var panes=finalFactory.faces.flatMap(f=>f.windows);
         finalFactory.faces.forEach(face=>face.windows.forEach(pane=>updateOpeningGeometry(pane,face)));
+        var factoryOpeningFaces=finalFactory.faces.flatMap(face=>face.windows.filter(pane=>pane.glass).map(pane=>({pane:pane,face:face})));
+        check(factoryOpeningFaces.length>0&&factoryOpeningFaces.every(({pane,face})=>{
+          var outer=pane.points.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/4),[0,0,0]);
+          var glass=pane.glass.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/4),[0,0,0]);
+          return (glass[0]-outer[0])*face.normal[0]+(glass[1]-outer[1])*face.normal[1]+(glass[2]-outer[2])*face.normal[2]<-.1*Math.hypot(...face.normal);
+        }),'Workshop frames recess in the correctly oriented facade normals');
         check(new Set(panes).size===panes.length,'Facade sections do not share mutable windows');
         var recessedPanes=panes.filter(pane=>pane.glass&&pane.reveal);
         check(recessedPanes.length>0&&recessedPanes.every(pane=>pane.glass.length===4&&pane.reveal.length===2&&pane.revealEdges.length===2&&pane.reveal.every(path=>path.length===5&&path[0]===path[4])),'Workshop windows have recessed glass and two camera-facing reveals '+recessedPanes.length+'/'+panes.length);
@@ -243,6 +254,7 @@ $checks = @'
         var fadeRange=mapCableFadeRange(layout);
         var targetY=fadeRange.startY;
         check(entries.every(p=>p[1]===targetY&&p[1]>=layout.y+layout.h&&p[1]<height),'Cable endpoints meet the map edge before fading beneath it');
+        check(fadeRange.endY===(portraitMobile?height:targetY+Math.min(layout.h*.2,Math.max(1,height-targetY-6))),'Cable fade length follows the viewport profile');
         check(mapCableFadeAlpha(fadeRange.startY,fadeRange)===1&&Math.abs(mapCableFadeAlpha((fadeRange.startY+fadeRange.endY)*.5,fadeRange)-.5)<.001&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0,'Cable lines fade smoothly into darkness beneath the map');
         var fadePathSamples=Array.from({length:101},(_,index)=>mapCablePoint(1,index/100,layout));
         check(mapCableFadeAlpha(entries[0][1],fadeRange)===1&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0&&fadePathSamples.some(p=>p[1]>fadeRange.startY&&p[1]<fadeRange.endY),'Conductors pass through the fade band beneath the map');

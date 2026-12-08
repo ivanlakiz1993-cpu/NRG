@@ -463,9 +463,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function camera(i){
         var head=at(i), rear=at(i-38);
-        var openingFocal=portraitMobile?height*1.05:baseFocal;
-        var openingZoom=portraitMobile?1-smoothstep((i-sceneStart)/120):0;
-        focal=baseFocal+(openingFocal-baseFocal)*openingZoom;
+        focal=baseFocal;
         cameraX=head[0]*.88; cameraY=3.7+Math.min(2,head[1]*.1); cameraZ=head[2]+(compactViewport?24:22);
         function unit(v){var l=Math.hypot(...v)||1;return v.map(n=>n/l)}
         var turn=smoothstep((i-originalRouteEnd)/90);
@@ -1240,23 +1238,23 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       streetscape.forEach(function(b){
         b.faces=makeArchitecture(b);
         if(b.final){
+          var localVertices=b.faces.flatMap(function(face){return face.points;});
+          var localBounds=[0,1,2].map(function(axis){
+            var values=localVertices.map(point=>point[axis]);
+            return (Math.min(...values)+Math.max(...values))*.5;
+          });
+          var factoryCentre=[84-localBounds[2],localBounds[1],-185+localBounds[0]];
           function rotate(p){return [84-p[2],p[1],-185+p[0]];}
           b.faces.forEach(function(face){
-            face.windows.forEach(function(pane){
-              if(pane.glass||pane.door||pane.curtainWall||pane.lineGlazing)return;
-              var centre=pane.points.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/pane.points.length),[0,0,0]);
-              var normalLength=Math.hypot(...face.normal)||1;
-              pane.glass=pane.points.map(function(point){
-                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.82-face.normal[axis]/normalLength*.2);
-              });
-              pane.reveal=pane.points.map(function(point,index){return [point,pane.glass[index]];});
-            });
             face.points=face.points.map(rotate);face.mid=rotate(face.mid);
-            var n=face.normal;face.normal=[-n[2],n[1],n[0]];
+            var u=face.points[1].map((value,axis)=>value-face.points[0][axis]);
+            var v=face.points[2].map((value,axis)=>value-face.points[0][axis]);
+            var normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+            if(normal.reduce((sum,value,axis)=>sum+value*(face.mid[axis]-factoryCentre[axis]),0)<0)normal=normal.map(value=>-value);
+            face.normal=normal;
             face.windows.forEach(function(pane){
               pane.points=pane.points.map(rotate);
-              if(pane.glass)pane.glass=pane.glass.map(rotate);
-              if(pane.reveal)pane.reveal=pane.reveal.map(function(path){return path.map(rotate);});
+              pane.glass=null;pane.reveal=[];pane.revealEdges=[];
             });
           });
         }
@@ -1924,10 +1922,17 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
               updateOpeningGeometry(pane,face);
               if(pane.door){
-                if(amount>.95)fillPolygon3D(pane.points,'#000000',null,smoothstep((amount-.95)/.05)*leave);
+                if(amount>.95){
+                  var doorRevealAlpha=smoothstep((amount-.95)/.05)*leave;
+                  fillPolygon3D(pane.points,'#000000',null,doorRevealAlpha);
+                  pane.reveal.forEach(path=>fillPolygon3D(path,'#252b2f',null,doorRevealAlpha));
+                }
                 return;
               }
-              if(amount>.95&&pane.glass)fillPolygon3D(pane.points,'#000000',null,leave*.8);
+              if(amount>.95&&pane.glass){
+                fillPolygon3D(pane.points,'#000000',null,leave*.8);
+                pane.reveal.forEach(path=>fillPolygon3D(path,'#252b2f',null,leave*.9));
+              }
               // Light a complete window row together.
               var light=panePower(building,pane);
               var brightness=windowLightAmount(pane,light,lightNow,building.final);
@@ -2029,7 +2034,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(path.length>1){
                 if(pane.curtainWall)curtainWallLines.push(path);
                 else windowFrames.push(path);
-                if(!pane.curtainWall&&pane.glass&&(detailMode!=="low"||building.final)&&projectedWindow(points).right-projectedWindow(points).left>5){
+                if(!pane.curtainWall&&pane.glass&&projectedWindow(points).right-projectedWindow(points).left>5){
                   windowFrames.push(partialPath3D(closedPath(pane.glass),amount));
                   if(amount>.7&&(projectedWindow(points).right-projectedWindow(points).left>15||building.final))
                     windowFrames.push.apply(windowFrames,pane.reveal);
@@ -2749,7 +2754,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function mapCableFadeRange(layout){
         var bottom=layout.y+layout.h,gap=height-bottom;
-        return {startY:bottom,endY:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
+        return {startY:bottom,endY:portraitMobile?height:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
       }
       function mapRaster(source,color,layout){
         var layer=document.createElement('canvas'),scale=dpr;
