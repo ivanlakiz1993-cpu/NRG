@@ -41,11 +41,18 @@ $checks = @'
         check(firstRightGlass.length>0&&firstRightGlass.every(pane=>pane.row>0&&!pane.glass&&!pane.door),'First right building has wide line-only upper glazing and a separate entrance');
         var streetPanes=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>!pane.door&&!pane.curtainWall&&!pane.lineGlazing);
         check(streetPanes.length>0&&streetPanes.every(pane=>pane.points.length===4&&!pane.arch),'All street windows use standard rectangular glazing');
+        streetscape.filter(building=>!building.final).forEach(building=>building.faces.forEach(face=>face.windows.forEach(pane=>updateOpeningGeometry(pane,face))));
+        var recessedStreetOpenings=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>!pane.curtainWall&&!pane.lineGlazing);
+        var invalidRecessedOpenings=recessedStreetOpenings.filter(pane=>!pane.glass||!pane.reveal||pane.reveal.length!==2||!pane.revealEdges||pane.revealEdges.length!==2||pane.reveal.some(path=>!path||path.length!==5||path[0]!==path[4]));
+        check(recessedStreetOpenings.length>0&&invalidRecessedOpenings.length===0,'Windows and doors use two camera-facing recessed reveals '+invalidRecessedOpenings.length+'/'+recessedStreetOpenings.length+' '+invalidRecessedOpenings.slice(0,2).map(p=>[p.door,p.points].join(':')).join(','));
         var insetProfiles=streetscape.filter(building=>building.facadeFrameStyle!==undefined).map(building=>building.facadeFrameStyle);
         check(new Set(insetProfiles).size>=4&&insetProfiles.every(style=>style>=0&&style<5),'Window reveals are shallow and vary between buildings');
         var streetDoors=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>pane.door);
         check(streetDoors.length>0,'Street buildings retain their intended entrances');
         if(width<700)check(firstRightGlass.length>0&&firstRightGlass.every(pane=>pane.revealInset===0),'Mobile keeps the wide glass facade free of heavy reveals');
+        var vaultSegments=streetscape.flatMap(building=>building.faces).filter(face=>face.roofShell);
+        var vaultCaps=streetscape.flatMap(building=>building.faces).filter(face=>face.roofCap);
+        check(vaultSegments.length>=48&&vaultSegments.every(face=>face.skipEdges&&face.skipEdges[1]&&face.skipEdges[3])&&vaultCaps.length>=4,'Arched roofs have continuous shells without internal segment seams');
         var savedMotion=reduceMotion,sceneClock=performance.now,reverseWindowMismatches=[];
         reduceMotion=true;performance.now=function(){return 10000;};
         function resetWindowState(){streetscape.forEach(function(building){building.faces.forEach(function(face){face.windows.forEach(function(pane){pane.lightOnset=-1;});});});}
@@ -64,9 +71,10 @@ $checks = @'
         check(finalFactory.interiorLamps.length===6,'All six current workshop light fixtures');
         check(detailAmount(1,.99)===1,'Late workshop details finish revealing');
         var panes=finalFactory.faces.flatMap(f=>f.windows);
+        finalFactory.faces.forEach(face=>face.windows.forEach(pane=>updateOpeningGeometry(pane,face)));
         check(new Set(panes).size===panes.length,'Facade sections do not share mutable windows');
         var recessedPanes=panes.filter(pane=>pane.glass&&pane.reveal);
-        check(recessedPanes.length>0&&recessedPanes.every(pane=>pane.glass.length===4&&pane.reveal.length===4&&pane.reveal.every(path=>path.length===2)),'Workshop windows have recessed glass and four-sided reveals '+recessedPanes.length+'/'+panes.length);
+        check(recessedPanes.length>0&&recessedPanes.every(pane=>pane.glass.length===4&&pane.reveal.length===2&&pane.revealEdges.length===2&&pane.reveal.every(path=>path.length===5&&path[0]===path[4])),'Workshop windows have recessed glass and two camera-facing reveals '+recessedPanes.length+'/'+panes.length);
         check(finalFactory.faces.every(face=>face.windows.every(pane=>{
           if(!pane.glass)return true;
           var outer=pane.points.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/pane.points.length),[0,0,0]);
