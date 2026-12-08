@@ -854,6 +854,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var x=edge+side*(7+w*.5+(block%2)*.8);
         var h=(7+(block*5+(side===1?4:0))%10)*2.2*(profile===1?1.2:profile===4?.88:1);
         streetscape.push({x:x,z:z,w:w,depth:depth,h:h,block:block,side:side,variant:variant,
+          lineGlazing:block===0&&side===1,archWindows:(block+(side===1?1:0))%3===0,
+          facadeFrameStyle:(block*3+(side===1?2:0))%5,
           refinedPair:side===-1&&(block===4||block===5),businessTower:(block+(side===1?3:0))%8===7,
           seed:block*1.37+side,blackBackground:hasBlackBackgroundAt(x,z)});
       }
@@ -898,12 +900,17 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
               var cols=building.office?(officeStreetSide?3:2):building.refinedPair||building.businessTower?(streetFacade?2:1):
                 Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
-              for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
+              var frameStyle=building.facadeFrameStyle===undefined?(building.block||0)%5:building.facadeFrameStyle;
+              var frameInset=[.035,.055,.075,.045,.09][frameStyle];
+              for(var row=0;row<rows;row++){
+                var lineGlazing=!!building.lineGlazing&&streetFacade&&row>0;
+                var paneCols=lineGlazing?1:cols;
+                for(var col=0;col<paneCols;col++){
                 if(building.office&&!streetFacade&&!officeStreetSide)continue;
                 if(building.refinedPair&&i>1)continue;
                 if(building.businessTower&&i!==0&&i!==(building.side===1?3:1))continue;
-                var inset=curtainWall?.015:(windowStyle===1||windowStyle===3)?.12:windowStyle===2?.12:.16;
-                var t0=(col+inset)/cols,t1=(col+1-inset)/cols;
+                var inset=curtainWall||lineGlazing?0:frameInset;
+                var t0=(col+inset)/paneCols,t1=(col+1-inset)/paneCols;
                 var floorSpan=(Math.min(tops[i],tops[j])-y0-(curtainWall?0:.9))/rows;
                 var wy=curtainWall?y0+row*floorSpan+floorSpan*.025:y0+.6+row*floorSpan;
                 var wh=floorSpan*(curtainWall?.95:(windowStyle===1||windowStyle===3)?.82:windowStyle===2?.62:.72);
@@ -928,7 +935,23 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 }
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
-                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,curtainWall:curtainWall,door:isStreetDoor||isRefinedDoor||isBusinessDoor||isOfficeDoor,
+                var isDoor=isStreetDoor||isRefinedDoor||isBusinessDoor||isOfficeDoor;
+                var panePoints=[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]];
+                var archWindow=!isDoor&&!lineGlazing&&!curtainWall&&building.archWindows&&row===0&&col%2===0&&y0<.1;
+                if(archWindow){
+                  var spring=wy+wh*.68,arch=[];
+                  for(var archStep=0;archStep<=8;archStep++){
+                    var archT=archStep/8;
+                    arch.push([
+                      panePoints[1][0]+(panePoints[0][0]-panePoints[1][0])*archT,
+                      spring+wh*.32*Math.sin(Math.PI*archT),
+                      panePoints[1][2]+(panePoints[0][2]-panePoints[1][2])*archT
+                    ]);
+                  }
+                  panePoints=[panePoints[0],panePoints[1]].concat(arch);
+                }
+                windows.push({points:panePoints,row:row,col:col,style:windowStyle,frameStyle:frameStyle,frameInset:frameInset,
+                  revealInset:inset,lineGlazing:lineGlazing,curtainWall:curtainWall,arch:archWindow,door:isDoor,
                   glowStrength:curtainWall?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .02+windowRandom(lightSeed+8.7)*.18,
@@ -938,6 +961,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                     building.businessTower?(y0>0&&(i===(building.side===1?3:1)&&row===1||i===0&&row===2&&col===0)):
                     !(isStreetDoor||isOfficeDoor)&&(building.final||windowRandom(lightSeed+12.4)>.74),
                   lightFlicker:false,lightOnset:-1});
+                }
               }
             }
             if(isFactoryPortal){
@@ -1171,9 +1195,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(!building.final)faces.forEach(function(face){
           face.windows.forEach(function(pane){
             if(pane.door){pane.lightOn=false;return;}
-            if(pane.curtainWall)return;
-            var p=pane.points,centre=p.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]*.25),[0,0,0]);
-            var inset=pane.style===2?.12:.17;
+            if(pane.curtainWall||pane.lineGlazing||pane.arch)return;
+            var p=pane.points,centre=p.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/p.length),[0,0,0]);
+            var inset=pane.frameInset*(width<700?.78:1);
             pane.glass=p.map(point=>point.map((value,axis)=>centre[axis]+(value-centre[axis])*(axis===1?1-inset:1-inset*.8)));
             pane.reveal=[
               [p[0],pane.glass[0]],[p[1],pane.glass[1]],

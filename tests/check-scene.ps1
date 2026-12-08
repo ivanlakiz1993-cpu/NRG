@@ -25,8 +25,16 @@ $checks = @'
         var curtainWallPanes=curtainWallBuildings.flatMap(building=>building.faces.flatMap(face=>face.windows));
         var towerPanes=streetscape.filter(building=>building.businessTower).flatMap(building=>building.faces.flatMap(face=>face.windows));
         check(curtainWallPanes.length>0&&curtainWallPanes.every(pane=>pane.curtainWall&&!pane.glass&&pane.row===0&&!pane.door)&&towerPanes.every(pane=>!pane.curtainWall),'Rounded facade uses full-height unframed glass panels');
+        var firstRight=streetscape.find(building=>building.block===0&&building.side===1);
+        var firstRightGlass=firstRight.faces.flatMap(face=>face.windows).filter(pane=>pane.lineGlazing);
+        check(firstRightGlass.length>0&&firstRightGlass.every(pane=>pane.row>0&&!pane.glass&&!pane.door),'First right building has wide line-only upper glazing and a separate entrance');
+        var archedPanes=streetscape.flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>pane.arch);
+        check(archedPanes.length>0&&archedPanes.every(pane=>pane.points.length===11&&!pane.glass),'Selected lower windows have arched heads');
+        var insetProfiles=streetscape.filter(building=>building.facadeFrameStyle!==undefined).map(building=>building.facadeFrameStyle);
+        check(new Set(insetProfiles).size>=4&&insetProfiles.every(style=>style>=0&&style<5),'Window reveals are shallow and vary between buildings');
         var streetDoors=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>pane.door);
         check(streetDoors.length>0,'Street buildings retain their intended entrances');
+        if(width<700)check(firstRightGlass.length>0&&firstRightGlass.every(pane=>pane.revealInset===0),'Mobile keeps the wide glass facade free of heavy reveals');
         var savedMotion=reduceMotion,sceneClock=performance.now,reverseWindowMismatches=[];
         reduceMotion=true;performance.now=function(){return 10000;};
         function resetWindowState(){streetscape.forEach(function(building){building.faces.forEach(function(face){face.windows.forEach(function(pane){pane.lightOnset=-1;});});});}
