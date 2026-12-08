@@ -295,7 +295,7 @@
       var height = 0;
       var dpr = 1;
       var portraitMobile=false,compactViewport=false,compactLineScale=1;
-      var focal = 600;
+      var focal = 600,baseFocal=600;
       var scrollProgress = 0;
       var introProgress=0,introStartTime=0,introDuration=2600,introScrollDistance=0,introStartScrollY=0,introBaseOffset=0;
       var sceneManuallyScrolled=false;
@@ -463,6 +463,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function camera(i){
         var head=at(i), rear=at(i-38);
+        var openingFocal=portraitMobile?height*1.05:baseFocal;
+        var openingZoom=portraitMobile?1-smoothstep((i-sceneStart)/120):0;
+        focal=baseFocal+(openingFocal-baseFocal)*openingZoom;
         cameraX=head[0]*.88; cameraY=3.7+Math.min(2,head[1]*.1); cameraZ=head[2]+(compactViewport?24:22);
         function unit(v){var l=Math.hypot(...v)||1;return v.map(n=>n/l)}
         var turn=smoothstep((i-originalRouteEnd)/90);
@@ -543,7 +546,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.setTransform(dpr,0,0,dpr,0,0);
         ctx.imageSmoothingEnabled=true;
         ctx.imageSmoothingQuality="high";
-        focal=(portraitMobile?width*1.08:Math.min(width,height)*1.16);
+        baseFocal=portraitMobile?width*1.08:Math.min(width,height)*1.16;
+        focal=baseFocal;
         render(performance.now()/1000);
         if(!sceneRendered){
           sceneRendered=true;loader.classList.add("has-scene");
@@ -1815,15 +1819,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         ctx.restore();
       }
-      function drawWindowLight(points,color,alpha,depthClipped,facePoints,glowStrength=.55,glowAlreadyDrawn=false){
+      function drawWindowLight(points,color,alpha,depthClipped,facePoints,glowStrength=.55,glowAlreadyDrawn=false,drawSill=true){
         var projected=projectedWindow(points);
         if(projected.vertices.some(p=>!p.visible)||!projected.onScreen)return;
         if(!glowAlreadyDrawn)drawWindowGlows(facePoints,[{points:points,color:color,alpha:alpha,glowStrength:glowStrength}]);
         var paneColor=rgb(mixColor(color,[255,255,255],.18));
         if(depthClipped)fillSurface3D(points,paneColor,alpha);
         else fillPolygon3D(points,paneColor,null,alpha);
-        // A small lit sill gives the opening depth without a heavy window frame.
-        strokePath3D(panePaths(points).sill,rgb(mixColor(color,[255,255,255],.48)),alpha*.48,1.05);
+        if(drawSill)strokePath3D(panePaths(points).sill,rgb(mixColor(color,[255,255,255],.48)),alpha*.48,1.05);
         if(depthClipped&&projected.right-projected.left>12){
           strokePath3D(closedPath(points),rgb(color),alpha*.12,1.5);
         }
@@ -2010,10 +2013,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         });
         if(detailMode!=="low")factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
         factoryWindows.forEach(function(pane){
-          drawWindowLight(pane.points,pane.color,pane.alpha,true,pane.face,pane.glowStrength,true);
-          strokePath3D(closedPath(pane.outline),rgb(contourBase),detailMode==="low"?.92:.82,compactViewport?1.1:1.25);
-          strokePaths3D(pane.reveal,rgb(contourBase),detailMode==="low"?.78:.68,compactViewport?.75:.9);
-          strokePath3D(closedPath(pane.points),rgb(contourGlint),detailMode==="low"?.85:.76,compactViewport?.7:.85);
+          drawWindowLight(pane.points,pane.color,pane.alpha,false,pane.face,pane.glowStrength,true,false);
+          strokePath3D(closedPath(pane.outline),'#050505',.96,compactViewport?3:3.4);
+          strokePath3D(closedPath(pane.outline),'#d7e3e8',.9,compactViewport?1.25:1.5);
+          strokePaths3D(pane.reveal,'#c8d6dd',.88,compactViewport?1:1.2);
+          strokePath3D(closedPath(pane.points),'#eef4f6',.82,compactViewport?.9:1.1);
         });
         active.forEach(function(building){if(building.final)drawFactoryDetails(building,head,lightNow,insideFactory);});
       }

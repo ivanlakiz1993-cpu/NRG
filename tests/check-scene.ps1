@@ -22,6 +22,12 @@ $checks = @'
       try{
         check(width===viewport[0]&&height===viewport[1],'Exact requested canvas viewport');
         check(compactViewport===(width<=900||matchMedia('(pointer: coarse)').matches),'Tablet and mobile rendering profile is selected');
+        camera(sceneStart);
+        if(portraitMobile){
+          check(Math.abs(focal-height*1.05)<.01,'Portrait phone starts with a closer building view');
+          camera(sceneStart+120);
+          check(Math.abs(focal-baseFocal)<.01,'Portrait opening zoom eases back to the regular scene framing');
+        }
         var compactCheckIndex=100;camera(compactCheckIndex);prepareView();
         if(compactViewport)check(compactLineScale<1&&cameraZ===at(compactCheckIndex)[2]+24,'Compact view uses thinner lines and only a slight camera retreat');
         var onscreenBuildings=streetscape.filter(building=>!building.final&&geometryOnScreen(building.screenBoundsPoints,36)).length;
@@ -76,7 +82,24 @@ $checks = @'
         var hidden=projectInto(96,3.5,-204.5,{});
         check(hidden.visible&&!visibleAt(hidden.x,hidden.y,1/hidden.depth),'Front wall occludes the left machine housing');
         captures.push({name:'approach',image:canvas.toDataURL('image/png')});
-        moveTo(99);captures.push({name:'powered-facade',image:canvas.toDataURL('image/png')});
+        var savedLightMotion=reduceMotion;reduceMotion=true;moveTo(99);
+        captures.push({name:'powered-facade',image:canvas.toDataURL('image/png')});
+        var litFactoryPanes=finalFactory.faces.flatMap(face=>face.windows).filter(pane=>{
+          var centreX=pane.points.reduce((sum,point)=>sum+point[0]/pane.points.length,0);
+          return pane.lightOn&&factoryPower(centreX-5,pane.row)>.72;
+        });
+        var visibleLitFactoryPanes=litFactoryPanes.filter(function(pane){
+          var points=pane.glass||pane.points,projected=projectedWindow(points);
+          return projected.onScreen&&windowVisible(points);
+        });
+        var filledFactoryPane=visibleLitFactoryPanes.some(function(pane){
+          var projected=projectedWindow(pane.glass||pane.points);
+          var centre=projected.vertices.reduce((sum,point)=>[sum[0]+point.x/4,sum[1]+point.y/4],[0,0]);
+          var pixel=ctx.getImageData(Math.floor(centre[0]*dpr),Math.floor(centre[1]*dpr),1,1).data;
+          return pixel[0]+pixel[1]+pixel[2]>45;
+        });
+        if(compactViewport)check(visibleLitFactoryPanes.length>0&&filledFactoryPane,'Visible powered factory panes render as filled glass rather than light strips');
+        reduceMotion=savedLightMotion;
         moveTo(115);
         check(factoryPower(84,0)===1&&factoryPower(184,0)===0,'Entrance powered, rear facade still dark');
         captures.push({name:'entrance',image:canvas.toDataURL('image/png')});
