@@ -21,7 +21,7 @@ $checks = @'
       function moveTo(x){var index=nearestRouteIndex(x,-185,originalRouteEnd);scrollProgress=sceneProgressAt(index);draw();}
       try{
         check(width===viewport[0]&&height===viewport[1],'Exact requested canvas viewport');
-        var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final);
+        var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower);
         var curtainWallPanes=curtainWallBuildings.flatMap(building=>building.faces.flatMap(face=>face.windows));
         var towerPanes=streetscape.filter(building=>building.businessTower).flatMap(building=>building.faces.flatMap(face=>face.windows));
         check(curtainWallPanes.length>0&&curtainWallPanes.every(pane=>pane.curtainWall&&!pane.glass)&&towerPanes.every(pane=>!pane.curtainWall),'Rounded facade uses large unframed glass panels');
@@ -30,12 +30,13 @@ $checks = @'
         function resetWindowState(){streetscape.forEach(function(building){building.faces.forEach(function(face){face.windows.forEach(function(pane){pane.lightOnset=-1;});});});}
         for(var x=0;x<=184;x+=8){
           resetWindowState();moveTo(x);var forwardWindowFrame=canvas.toDataURL();
-          moveTo(x+18);
-          for(var reverseX=x+17;reverseX>=x;reverseX--)moveTo(reverseX);
-          var reverseWindowFrame=canvas.toDataURL();
-          if(forwardWindowFrame!==reverseWindowFrame)reverseWindowMismatches.push(x);
+          for(var cycle=0;cycle<3;cycle++){
+            moveTo(x+18);
+            for(var reverseX=x+17;reverseX>=x;reverseX--)moveTo(reverseX);
+            if(canvas.toDataURL()!==forwardWindowFrame){reverseWindowMismatches.push(x+':'+cycle);break;}
+          }
         }
-        check(reverseWindowMismatches.length===0,'Building windows and frames redraw consistently after reverse scrolling '+reverseWindowMismatches.join(','));
+        check(reverseWindowMismatches.length===0,'Building windows redraw consistently through repeated reverse scrolls '+reverseWindowMismatches.join(','));
         performance.now=sceneClock;reduceMotion=savedMotion;
         prepareFactoryDetails(finalFactory);
         check(finalFactory.detailPanels.length>30,'Solid workshop equipment and shell exist');

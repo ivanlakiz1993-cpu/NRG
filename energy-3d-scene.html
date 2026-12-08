@@ -890,7 +890,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var isFactoryPortal=building.final&&detail&&y0<.1&&span>35&&Math.max(...tops)>15&&Math.abs(bottom[i][2]-bottom[j][2])<.001&&(Math.abs(bottom[i][2]-z)<.08||Math.abs(bottom[i][2]-(z-100))<.08);
             if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
               var windowStyle=building.refinedPair||building.businessTower?3:building.final||building.office?2:building.variant%4;
-              var curtainWall=building.variant===4&&!building.final;
+              var curtainWall=building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower;
               var streetDoorEligible=!building.final&&!building.refinedPair&&!building.businessTower&&!building.office;
               var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
               var officeStreetSide=building.office&&Math.abs(bottom[i][0]-(x-w*.5))<.08&&Math.abs(bottom[j][0]-(x-w*.5))<.08;
@@ -1123,7 +1123,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           sharpBox(w*.15,w*.4,h*.73,h*.78,-d*.33,-d*.85,false);
         }else if(building.variant===4){
           // Rounded corner office with continuous curved glazing.
-          var footprint=[],segments=20;
+          var footprint=[],segments=12;
           for(var k=0;k<segments;k++){var angle=k/segments*Math.PI*2;footprint.push([Math.cos(angle)*w*.52,-d*.5+Math.sin(angle)*d*.5])}
           prism(footprint,0,h,true);
           var crown=footprint.map(p=>[p[0]*.78,-d*.5+(p[1]+d*.5)*.78]);prism(crown,h,h+.65,false);
