@@ -21,10 +21,15 @@ $checks = @'
       function moveTo(x){var index=nearestRouteIndex(x,-185,originalRouteEnd);scrollProgress=sceneProgressAt(index);draw();}
       try{
         check(width===viewport[0]&&height===viewport[1],'Exact requested canvas viewport');
-        var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower);
+        var curtainWallBuildings=streetscape.filter(building=>[0,6,13,20].includes(building.facadeStyle));
         var curtainWallPanes=curtainWallBuildings.flatMap(building=>building.faces.flatMap(face=>face.windows));
         var towerPanes=streetscape.filter(building=>building.businessTower).flatMap(building=>building.faces.flatMap(face=>face.windows));
-        check(curtainWallPanes.length>0&&curtainWallPanes.every(pane=>pane.curtainWall&&!pane.glass&&pane.row===0&&!pane.door)&&towerPanes.every(pane=>!pane.curtainWall),'Rounded facade uses full-height unframed glass panels');
+        check(curtainWallBuildings.length===4&&curtainWallBuildings.some(building=>building.facadeStyle===0)&&curtainWallPanes.length>0&&curtainWallPanes.every(pane=>pane.curtainWall&&!pane.glass)&&towerPanes.every(pane=>!pane.curtainWall),'Several buildings including the first use unframed curtain glazing');
+        var windowProfiles=streetscape.map(building=>{
+          var pane=building.faces.flatMap(face=>face.windows).find(window=>!window.door);
+          return pane?[pane.floorHeight,pane.bayWidth,pane.frameInset,pane.glassHeightRatio,pane.frameStyle].join(':'):'none:'+building.facadeStyle;
+        });
+        check(new Set(windowProfiles).size===streetscape.length,'Every street building has a visibly unique window and frame profile');
         var streetDoors=streetscape.filter(building=>!building.final).flatMap(building=>building.faces.flatMap(face=>face.windows)).filter(pane=>pane.door);
         check(streetDoors.length>0,'Street buildings retain their intended entrances');
         var savedMotion=reduceMotion,sceneClock=performance.now,reverseWindowMismatches=[];
