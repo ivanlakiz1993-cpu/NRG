@@ -895,9 +895,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
               var officeStreetSide=building.office&&Math.abs(bottom[i][0]-(x-w*.5))<.08&&Math.abs(bottom[j][0]-(x-w*.5))<.08;
               var rows=building.office?2:building.refinedPair||building.businessTower?Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0)/4.6)):
-                Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.2:4.6)));
+                Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0-.7)/(building.final?5.4:windowStyle===3?5.7:5.4)));
               var cols=building.office?(officeStreetSide?3:2):building.refinedPair||building.businessTower?(streetFacade?2:1):
-                Math.max(1,Math.floor(span/(windowStyle===2?6.2:(windowStyle===1||windowStyle===3)?5.8:3.6)));
+                Math.max(1,Math.floor(span/(building.final?6.2:windowStyle===2?6.5:(windowStyle===1||windowStyle===3)?6.2:4.6)));
               for(var row=0;row<rows;row++)for(var col=0;col<cols;col++){
                 if(building.office&&!streetFacade&&!officeStreetSide)continue;
                 if(building.refinedPair&&i>1)continue;
@@ -935,7 +935,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                     building.refinedPair?(building.variant===4?(y0>0&&(i===1&&row===1||i===0&&row===0&&col===0)):
                       (y0>0&&(i===1&&row===2||i===0&&row===1&&col===1))):
                     building.businessTower?(y0>0&&(i===(building.side===1?3:1)&&row===1||i===0&&row===2&&col===0)):
-                    !(isStreetDoor||isOfficeDoor)&&(building.final||windowRandom(lightSeed+12.4)>.74),
+                    !(isStreetDoor||isOfficeDoor)&&(building.final||windowRandom(lightSeed+12.4)>.8),
                   lightFlicker:false,lightOnset:-1});
               }
             }
@@ -975,8 +975,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         function roundedFootprint(l,r,front,back,radius){
           var rad=Math.min(radius,(r-l)*.45,(front-back)*.45),out=[];
+          var steps=building.final?6:3;
           for(var corner of [[r-rad,front-rad,0],[r-rad,back+rad,-Math.PI/2],[l+rad,back+rad,-Math.PI],[l+rad,front-rad,-Math.PI*1.5]]){
-            for(var k=0;k<=6;k++){var angle=corner[2]+Math.PI/2-k*Math.PI/12;out.push([corner[0]+Math.cos(angle)*rad,corner[1]+Math.sin(angle)*rad]);}
+            for(var k=0;k<=steps;k++){var angle=corner[2]+Math.PI/2-k*Math.PI/(steps*2);out.push([corner[0]+Math.cos(angle)*rad,corner[1]+Math.sin(angle)*rad]);}
           }
           return out;
         }
@@ -1005,10 +1006,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             }
             return;
           }
-          for(var k=0;k<24;k++){
-            var a=k/24*Math.PI,b=(k+1)/24*Math.PI;
-            var x0=(l+r)/2-Math.cos(a)*(r-l)/2,x1=(l+r)/2-Math.cos(b)*(r-l)/2;
-            prism([[x0,front],[x1,front],[x1,back],[x0,back]],base,[base+Math.sin(a)*rise,base+Math.sin(b)*rise,base+Math.sin(b)*rise,base+Math.sin(a)*rise],false);
+          // A thin roof skin avoids the hidden side faces of twelve solid wedges.
+          for(var k=0;k<12;k++){
+            var a=k/12*Math.PI,b=(k+1)/12*Math.PI;
+            var ax=x+(l+r)/2-Math.cos(a)*(r-l)/2,bx=x+(l+r)/2-Math.cos(b)*(r-l)/2;
+            var ay=base+Math.sin(a)*rise,by=base+Math.sin(b)*rise;
+            faces.push({points:[[ax,ay,z+front],[bx,by,z+front],[bx,by,z+back],[ax,ay,z+back]],
+              normal:[-Math.cos((a+b)/2),Math.sin((a+b)/2),0],
+              mid:[(ax+bx)/2,(ay+by)/2,z+(front+back)/2],windows:[],twoSided:true,skipEdges:{1:true,3:true}});
+          }
+          for(var capZ of [front,back]){
+            var cap=[];
+            for(var step=0;step<=12;step++){var angle=step/12*Math.PI;cap.push([x+(l+r)/2-Math.cos(angle)*(r-l)/2,base+Math.sin(angle)*rise,z+capZ]);}
+            faces.push({points:cap,normal:[0,0,capZ===front?1:-1],mid:[x+(l+r)/2,base+rise*.5,z+capZ],windows:[],twoSided:true});
           }
         }
         if(building.office){
@@ -1122,7 +1132,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           sharpBox(w*.15,w*.4,h*.73,h*.78,-d*.33,-d*.85,false);
         }else if(building.variant===4){
           // Rounded corner office with continuous curved glazing.
-          var footprint=[],segments=20;
+          var footprint=[],segments=12;
           for(var k=0;k<segments;k++){var angle=k/segments*Math.PI*2;footprint.push([Math.cos(angle)*w*.52,-d*.5+Math.sin(angle)*d*.5])}
           prism(footprint,0,h,true);
           var crown=footprint.map(p=>[p[0]*.78,-d*.5+(p[1]+d*.5)*.78]);prism(crown,h,h+.65,false);
@@ -1192,12 +1202,25 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             });
           });
         });
+        if(!building.final){
+          var entrances=faces.flatMap(face=>face.windows.filter(pane=>pane.door));
+          if(entrances.length>1){
+            // Prefer the projecting street lobby; discard door cutouts behind it.
+            var entrance=entrances.reduce(function(best,pane){
+              var front=Math.max(...pane.points.map(p=>p[2]));
+              return !best||front>best.front?{pane:pane,front:front}:best;
+            },null).pane;
+            faces.forEach(face=>face.windows=face.windows.filter(pane=>!pane.door||pane===entrance));
+          }
+        }
         if(!building.final)faces.forEach(function(face){
           face.windows.forEach(function(pane){
+            pane.framePath=closedPath(pane.points);
             if(pane.door){pane.lightOn=false;return;}
             var p=pane.points,centre=p.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]*.25),[0,0,0]);
             var inset=pane.style===2?.12:.17;
             pane.glass=p.map(point=>point.map((value,axis)=>centre[axis]+(value-centre[axis])*(axis===1?1-inset:1-inset*.8)));
+            pane.glassPath=closedPath(pane.glass);
             pane.reveal=[
               [p[0],pane.glass[0]],[p[1],pane.glass[1]],
               [p[2],pane.glass[2]],[p[3],pane.glass[3]]
@@ -1811,7 +1834,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var projected=projectedPolygon(face.points);
             if(!polygonOnScreen(projected,2)){
               // Keep the original light-onset state even while a facade is outside the viewport.
-              if(projected.length>=3)face.windows.forEach(pane=>windowLightAmount(pane,panePower(building,pane),lightNow,building.final));
+              if(projected.length>=3)face.windows.forEach(pane=>{if(pane.lightOn)windowLightAmount(pane,panePower(building,pane),lightNow,building.final);});
               return;
             }
             queue.push({building:building,face:face,grow:grow,leave:leave,roofHeight:roofHeight,fade:fade,depth:faceDepth(face)});
@@ -1839,10 +1862,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(amount>.95)fillPolygon3D(pane.points,'#000000',null,smoothstep((amount-.95)/.05)*leave);
                 return;
               }
-              if(amount>.95&&pane.glass)fillPolygon3D(pane.points,'#000000',null,leave*.8);
               // Light a complete window row together.
-              var light=panePower(building,pane);
-              var brightness=windowLightAmount(pane,light,lightNow,building.final);
+              if(!pane.lightOn)return;
+              var brightness=windowLightAmount(pane,panePower(building,pane),lightNow,building.final);
               if(brightness>0&&amount>.95){
                 var paneAlpha=brightness*smoothstep((amount-.95)/.05)*leave;
                 if(windowVisible(pane.points)){
@@ -1938,11 +1960,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 }
                 return;
               }
-              var path=partialPath3D(closedPath(points),amount);
+              var path=partialPath3D(pane.framePath||closedPath(points),amount);
               if(path.length>1){
                 windowFrames.push(path);
                 if(pane.glass&&detailMode!=="low"&&projectedWindow(points).right-projectedWindow(points).left>7){
-                  windowFrames.push(partialPath3D(closedPath(pane.glass),amount));
+                  windowFrames.push(partialPath3D(pane.glassPath,amount));
                   if(amount>.7&&projectedWindow(points).right-projectedWindow(points).left>15)
                     windowFrames.push(pane.reveal[0],pane.reveal[1],pane.reveal[2],pane.reveal[3]);
                 }
