@@ -191,6 +191,16 @@ $checks = @'
         check(Math.abs(cameraPoses[3].y-cameraPoses[4].y)<.00001,'Camera holds still after rising above the dam');
         scrollProgress=sceneProgressAt(mapRiseEnd);draw();
         check(mapFinaleState(mapRiseEnd).reveal===0&&mapFinaleState(mapRiseEnd+12).reveal===0,'Map stays completely hidden during the ascent and forward advance');
+        scrollProgress=sceneProgressAt(mapRiseEnd+36);draw();captures.push({name:'map-handoff',image:canvas.toDataURL('image/png')});
+        var handoffLayout=mapLayout(),handoffFade=mapCableFadeRange(handoffLayout),handoffPixels=ctx.getImageData(
+          0,Math.floor(handoffFade.startY*dpr),canvas.width,Math.max(1,Math.floor((handoffFade.endY-handoffFade.startY)*dpr))).data;
+        var visibleHandoffPixels=0;
+        for(var handoffPixel=0;handoffPixel<handoffPixels.length;handoffPixel+=4)
+          if(Math.max(handoffPixels[handoffPixel],handoffPixels[handoffPixel+1],handoffPixels[handoffPixel+2])>18)visibleHandoffPixels++;
+        var handoffGeometry=mapCables(lanes.map(l=>buildRibbon(currentRouteIndex,l)),mapFinaleState(currentRouteIndex),handoffLayout);
+        var handoffPoints=handoffGeometry.flat().filter(p=>p[1]>=handoffFade.startY&&p[1]<=handoffFade.endY);
+        check(visibleHandoffPixels>0,'Conductors remain visible while fading beneath the map ('+handoffPoints.length+' vertices in fade band)');
+        check(typeof maskMapLand==='undefined','Cable handoff is not cut off by a map silhouette mask');
         check(at(routeEnd)[0]>at(mapRiseEnd)[0]&&at(routeEnd)[1]===at(mapRiseEnd)[1],'Cables advance in depth on a level route after climbing');
         check(mapFinaleState(mapEntryIndex-1).power===0,'Map stays off until the conductors pass underneath');
         var originalContours=drawMapContours,mapCalls=0;
@@ -219,14 +229,15 @@ $checks = @'
         check(appearing.every((line,lane)=>line.every(p=>p[1]>=entries[lane][1]-.001)&&Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001),'Streams continue beneath the map from their first visible frame, without overshoot');
         var beforeEntry=mapCables(lanes.map(l=>buildRibbon(mapWorldClearIndex,l)),mapFinaleState(mapWorldClearIndex),layout);
         check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already pass beneath the map before contact without extending then shortening');
-        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&entries.every(p=>p[1]>layout.y+layout.h),'All conductors disappear below the map rather than ending at indicators');
+        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&entries.every(p=>p[1]>=layout.y+layout.h),'All conductors reach the map edge without separate indicators');
         check(entries[0][0]<entries[1][0]&&entries[1][0]<entries[2][0]&&entries[0][0]>layout.x&&entries[2][0]<layout.x+layout.w,'Cable ends stay spaced within the map width');
-        check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=layout.w*.161&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle stays parallel beneath the map');
+        check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=layout.w*.051&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle keeps a narrow, constant spread beneath the map');
         var fadeRange=mapCableFadeRange(layout);
-        var targetY=fadeRange.startY+Math.min(1,Math.max(.1,(fadeRange.endY-fadeRange.startY)*.05));
-        check(entries.every(p=>p[1]===targetY&&p[1]>layout.y+layout.h&&p[1]<height),'Cable fade endpoints stay visible beneath the map at every viewport size');
+        var targetY=fadeRange.startY;
+        check(entries.every(p=>p[1]===targetY&&p[1]>=layout.y+layout.h&&p[1]<height),'Cable endpoints meet the map edge before fading beneath it');
         check(mapCableFadeAlpha(fadeRange.startY,fadeRange)===1&&Math.abs(mapCableFadeAlpha((fadeRange.startY+fadeRange.endY)*.5,fadeRange)-.5)<.001&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0,'Cable lines fade smoothly into darkness beneath the map');
-        check(mapCableFadeAlpha(entries[0][1],fadeRange)>.9,'Cable tips fade only after entering the map edge');
+        var fadePathSamples=Array.from({length:101},(_,index)=>mapCablePoint(1,index/100,layout));
+        check(mapCableFadeAlpha(entries[0][1],fadeRange)===1&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0&&fadePathSamples.some(p=>p[1]>fadeRange.startY&&p[1]<fadeRange.endY),'Conductors pass through the fade band beneath the map');
         check(typeof drawMapIndicators==='undefined','Final map has no separate cable indicator lamps');
         mapBurnProgress=0;mapBurnLastTime=1000;advanceMapBurn(journeyEnd,1100);
         check(mapBurnProgress>0&&mapBurnProgress<.06,'Fast scrolling cannot instantly reveal the map');

@@ -2497,7 +2497,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(projectedHead.visible&&!visibleAt(projectedHead.x,projectedHead.y,1/projectedHead.depth))
                 projectedHead.visible=false;
             }
-            if(projectedHead.visible&&(!screenSpace||!fadeRange||projectedHead.y<fadeRange.startY-2)){
+            if(projectedHead.visible){
               ctx.globalAlpha=reveal*data.pulses[pulseIndex].fade*(screenSpace?mapCableFadeAlpha(projectedHead.y,fadeRange):1);ctx.fillStyle='#fff';ctx.beginPath();
               ctx.arc(projectedHead.x,projectedHead.y,Math.max(1.2,2*data.weight),0,Math.PI*2);ctx.fill();
             }
@@ -2707,12 +2707,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         return {x:(width-w)*.5,y:(height-h)*.5,w:w,h:h,scale:w/1177};
       }
       function mapCableTargets(layout){
-        var fade=mapCableFadeRange(layout),y=fade.startY+Math.min(1,Math.max(.1,(fade.endY-fade.startY)*.05));
-        return [0,1,2].map(function(lane){return [layout.x+layout.w*(.42+lane*.08),y];});
+        var fade=mapCableFadeRange(layout),centre=layout.x+layout.w*.5,spacing=layout.w*.025;
+        return [0,1,2].map(function(lane){return [centre+(lane-1)*spacing,fade.startY];});
       }
       function mapCableFadeRange(layout){
         var bottom=layout.y+layout.h,gap=height-bottom;
-        return {startY:bottom,endY:bottom+Math.min(layout.h*.1,Math.max(1,gap-6))};
+        return {startY:bottom,endY:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
       }
       function mapRaster(source,color,layout){
         var layer=document.createElement('canvas'),scale=dpr;
@@ -2847,10 +2847,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         ctx.restore();
       }
-      function maskMapLand(layout){
-        ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(layout.scale,layout.scale);ctx.fillStyle='#000';
-        mapCountries.forEach(function(country){ctx.fill(country.path);});ctx.restore();
-      }
       function draw(){
         var journeyIndex=sceneStart+scrollProgress*(journeyEnd-sceneStart);
         const i=Math.min(routeEnd,journeyIndex),head=at(i);
@@ -2876,7 +2872,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           drawInnerCurrent(ribbons,time);drawCrossingSparks(ribbons,time);
         }
         if(finale.handoff>0){
-          if(finale.handoff===1&&finale.absorb<1)maskMapLand(layout);
           if(finale.power>0)drawMapContours(finale,layout);
         }
       }
