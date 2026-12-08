@@ -463,7 +463,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function camera(i){
         var head=at(i), rear=at(i-38);
-        focal=baseFocal;
+        var openingFocal=portraitMobile?height*1.05:baseFocal;
+        var openingZoom=portraitMobile?1-smoothstep((i-sceneStart)/120):0;
+        focal=baseFocal+(openingFocal-baseFocal)*openingZoom;
         cameraX=head[0]*.88; cameraY=3.7+Math.min(2,head[1]*.1); cameraZ=head[2]+(compactViewport?24:22);
         function unit(v){var l=Math.hypot(...v)||1;return v.map(n=>n/l)}
         var turn=smoothstep((i-originalRouteEnd)/90);
@@ -711,7 +713,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(!trace){
           trace=new Path2D();
           trace.hasVisibleSamples=false;
-          paths.forEach(function(points){if(points&&points.length>1){var part=buildStrokeTrace(points);if(part.hasVisibleSamples){trace.addPath(part);trace.hasVisibleSamples=true;}}});
+          paths.forEach(function(points){if(points.length>1){var part=buildStrokeTrace(points);if(part.hasVisibleSamples){trace.addPath(part);trace.hasVisibleSamples=true;}}});
           combinedStrokes.set(paths,trace);
         }
         if(!trace.hasVisibleSamples)return;
@@ -908,7 +910,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var j=(i+1)%footprint.length,points=[bottom[i],bottom[j],top[j],top[i]],windows=[];
             var span=Math.hypot(bottom[j][0]-bottom[i][0],bottom[j][2]-bottom[i][2]);
             var isFactoryPortal=building.final&&detail&&y0<.1&&span>35&&Math.max(...tops)>15&&Math.abs(bottom[i][2]-bottom[j][2])<.001&&(Math.abs(bottom[i][2]-z)<.08||Math.abs(bottom[i][2]-(z-100))<.08);
-            if(detail&&span>.55&&Math.min(tops[i],tops[j])-y0>2.8&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
+            if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
               var windowStyle=building.refinedPair||building.businessTower?3:building.final||building.office?2:building.variant%4;
               var curtainWall=building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower;
               var streetDoorEligible=!curtainWall&&!building.final&&!building.refinedPair&&!building.businessTower&&!building.office;
@@ -1029,24 +1031,25 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           prism([[l,front],[r,front],[r,back],[l,back]],b,t,detail);
         }
         function vault(l,r,base,rise,front,back){
-          // Model the arch as a continuous shell; hide the shared depth edges between segments.
-          for(var segment=0;segment<24;segment++){
-            var a=segment/24*Math.PI,b=(segment+1)/24*Math.PI;
-            var ax=x+(l+r)/2-Math.cos(a)*(r-l)/2,bx=x+(l+r)/2-Math.cos(b)*(r-l)/2;
-            var ay=base+Math.sin(a)*rise,by=base+Math.sin(b)*rise;
-            faces.push({points:[[ax,ay,z+front],[bx,by,z+front],[bx,by,z+back],[ax,ay,z+back]],
-              normal:[-Math.cos((a+b)/2),Math.sin((a+b)/2),0],
-              mid:[(ax+bx)/2,(ay+by)/2,z+(front+back)/2],windows:[],twoSided:true,
-              skipEdges:{1:true,3:true},roofShell:true});
-          }
-          for(var capZ of [front,back]){
-            var cap=[];
-            for(var step=0;step<=24;step++){
-              var angle=step/24*Math.PI;
-              cap.push([x+(l+r)/2-Math.cos(angle)*(r-l)/2,base+Math.sin(angle)*rise,z+capZ]);
+          if(building.final){
+            // One thin barrel shell, not 24 solid wedges with exposed vertical sides inside.
+            for(var segment=0;segment<24;segment++){
+              var a=segment/24*Math.PI,b=(segment+1)/24*Math.PI;
+              var ax=x+(l+r)/2-Math.cos(a)*(r-l)/2,bx=x+(l+r)/2-Math.cos(b)*(r-l)/2;
+              var ay=base+Math.sin(a)*rise,by=base+Math.sin(b)*rise;
+              faces.push({points:[[ax,ay,z+front],[bx,by,z+front],[bx,by,z+back],[ax,ay,z+back]],normal:[-Math.cos((a+b)/2),Math.sin((a+b)/2),0],mid:[(ax+bx)/2,(ay+by)/2,z+(front+back)/2],windows:[],twoSided:true,skipEdges:{1:true,3:true}});
             }
-            faces.push({points:cap,normal:[0,0,capZ===front?1:-1],
-              mid:[x+(l+r)/2,base+rise*.5,z+capZ],windows:[],twoSided:true,roofCap:true});
+            for(var capZ of [front,back]){
+              var cap=[];
+              for(var step=0;step<=24;step++){var angle=step/24*Math.PI;cap.push([x+(l+r)/2-Math.cos(angle)*(r-l)/2,base+Math.sin(angle)*rise,z+capZ]);}
+              faces.push({points:cap,normal:[0,0,capZ===front?1:-1],mid:[x+(l+r)/2,base+rise*.5,z+capZ],windows:[],twoSided:true});
+            }
+            return;
+          }
+          for(var k=0;k<24;k++){
+            var a=k/24*Math.PI,b=(k+1)/24*Math.PI;
+            var x0=(l+r)/2-Math.cos(a)*(r-l)/2,x1=(l+r)/2-Math.cos(b)*(r-l)/2;
+            prism([[x0,front],[x1,front],[x1,back],[x0,back]],base,[base+Math.sin(a)*rise,base+Math.sin(b)*rise,base+Math.sin(b)*rise,base+Math.sin(a)*rise],false);
           }
         }
         if(building.office){
@@ -1238,23 +1241,23 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       streetscape.forEach(function(b){
         b.faces=makeArchitecture(b);
         if(b.final){
-          var localVertices=b.faces.flatMap(function(face){return face.points;});
-          var localBounds=[0,1,2].map(function(axis){
-            var values=localVertices.map(point=>point[axis]);
-            return (Math.min(...values)+Math.max(...values))*.5;
-          });
-          var factoryCentre=[84-localBounds[2],localBounds[1],-185+localBounds[0]];
           function rotate(p){return [84-p[2],p[1],-185+p[0]];}
           b.faces.forEach(function(face){
+            face.windows.forEach(function(pane){
+              if(pane.glass||pane.door||pane.curtainWall||pane.lineGlazing)return;
+              var centre=pane.points.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/pane.points.length),[0,0,0]);
+              var normalLength=Math.hypot(...face.normal)||1;
+              pane.glass=pane.points.map(function(point){
+                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.82-face.normal[axis]/normalLength*.2);
+              });
+              pane.reveal=pane.points.map(function(point,index){return [point,pane.glass[index]];});
+            });
             face.points=face.points.map(rotate);face.mid=rotate(face.mid);
-            var u=face.points[1].map((value,axis)=>value-face.points[0][axis]);
-            var v=face.points[2].map((value,axis)=>value-face.points[0][axis]);
-            var normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-            if(normal.reduce((sum,value,axis)=>sum+value*(face.mid[axis]-factoryCentre[axis]),0)<0)normal=normal.map(value=>-value);
-            face.normal=normal;
+            var n=face.normal;face.normal=[-n[2],n[1],n[0]];
             face.windows.forEach(function(pane){
               pane.points=pane.points.map(rotate);
-              pane.glass=null;pane.reveal=[];pane.revealEdges=[];
+              if(pane.glass)pane.glass=pane.glass.map(rotate);
+              if(pane.reveal)pane.reveal=pane.reveal.map(function(path){return path.map(rotate);});
             });
           });
         }
@@ -1828,50 +1831,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           strokePath3D(closedPath(points),rgb(color),alpha*.12,1.5);
         }
       }
-      function updateOpeningGeometry(pane,face){
-        if(pane.curtainWall||pane.lineGlazing)return;
-        var points=pane.points,centre=points.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/points.length),[0,0,0]);
-        if(points.length!==4||!face.normal){
-          pane.glass=null;pane.reveal=[];pane.revealEdges=[];
-          return;
-        }
-        var widthAxis=points[1].map((value,axis)=>value-points[0][axis]),heightAxis=points[3].map((value,axis)=>value-points[0][axis]);
-        var openingWidth=Math.hypot(...widthAxis),openingHeight=Math.hypot(...heightAxis);
-        if(openingWidth<.001||openingHeight<.001){
-          pane.glass=null;pane.reveal=[];pane.revealEdges=[];
-          return;
-        }
-        widthAxis=widthAxis.map(value=>value/openingWidth);heightAxis=heightAxis.map(value=>value/openingHeight);
-        var cameraOffset=[cameraX-centre[0],cameraY-centre[1],cameraZ-centre[2]];
-        var sideDot=cameraOffset.reduce((sum,value,axis)=>sum+value*widthAxis[axis],0);
-        var verticalDot=cameraOffset.reduce((sum,value,axis)=>sum+value*heightAxis[axis],0);
-        var rightReveal=sideDot>=0,topReveal=verticalDot>=0;
-        var widthInset=openingWidth*Math.min(.14,pane.revealInset||pane.frameInset||.055);
-        var heightInset=openingHeight*(pane.door?.045:.075);
-        var normalLength=Math.hypot(...face.normal)||1,depth=Math.min(.38,Math.max(.12,Math.min(openingWidth,openingHeight)*.06));
-        var glass=points.map(function(point,index){
-          var right=index===1||index===2,top=index===2||index===3;
-          var xOffset=rightReveal?(right?-widthInset:0):(right?0:widthInset);
-          var yOffset=topReveal?(top?-heightInset:0):(top?0:heightInset);
-          return point.map(function(value,axis){
-            return value+widthAxis[axis]*xOffset+heightAxis[axis]*yOffset-face.normal[axis]/normalLength*depth;
-          });
-        });
-        var widthEdge=rightReveal?1:3,heightEdge=topReveal?2:0;
-        function revealQuad(edge){
-          var a=edge===0?0:edge===1?1:edge===2?2:3;
-          var b=edge===0?1:edge===1?2:edge===2?3:0;
-          return [points[a],points[b],glass[b],glass[a],points[a]];
-        }
-        pane.glass=glass;
-        pane.revealEdges=[widthEdge,heightEdge];
-        pane.reveal=[revealQuad(widthEdge),revealQuad(heightEdge)];
-      }
       function drawStreetscape(head){
         var time=reduceMotion?0:performance.now()*.00035;
         var lightNow=performance.now();
         var insideFactory=cameraX>84&&cameraX<184&&cameraZ>-214&&cameraZ<-163;
-        var queue=[],active=[],factoryWindows=[],factoryFrames=[];
+        var queue=[],active=[],factoryWindows=[];
         function faceDepth(face){return (face.mid[0]-cameraX)*cameraForward[0]+(face.mid[1]-cameraY)*cameraForward[1]+(face.mid[2]-cameraZ)*cameraForward[2]}
         function panePower(building,pane){
           var data=geometryData(pane.points);
@@ -1920,20 +1884,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
-              updateOpeningGeometry(pane,face);
               if(pane.door){
-                if(amount>.95){
-                  var doorRevealAlpha=smoothstep((amount-.95)/.05)*leave;
-                  fillPolygon3D(pane.points,'#000000',null,doorRevealAlpha);
-                }
+                if(amount>.95)fillPolygon3D(pane.points,'#000000',null,smoothstep((amount-.95)/.05)*leave);
                 return;
               }
-              if(amount>.95&&pane.glass){
-                fillPolygon3D(pane.points,'#000000',null,leave*.8);
-                if(building.final&&windowVisible(pane.points)){
-                  factoryFrames.push({outline:pane.points,glass:pane.glass,reveals:pane.reveal,alpha:fade*leave});
-                }
-              }
+              if(amount>.95&&pane.glass)fillPolygon3D(pane.points,'#000000',null,leave*.8);
               // Light a complete window row together.
               var light=panePower(building,pane);
               var brightness=windowLightAmount(pane,light,lightNow,building.final);
@@ -2015,11 +1970,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(pane.door){
                 if(amount>.95){
                   var doorAlpha=fade*(building.final?contourTransition*.72:.95);
+                  var doorInset=pane.points.map(function(point){return point.map(function(value,axis){return value+(pane.points[0][axis]+pane.points[2][axis]-2*value)*.035;});});
                   var doorBottom=points[0].map((value,axis)=>(value+points[1][axis])*.5);
                   var doorTop=points[3].map((value,axis)=>(value+points[2][axis])*.5);
                   strokePath3D(closedPath(points),rgb(contourBase),doorAlpha,.85);
-                  strokePaths3D(pane.reveal||[],rgb(contourBase),doorAlpha*.72,.8);
-                  if(pane.glass)strokePath3D(closedPath(pane.glass),rgb(contourGlint),doorAlpha*.82,.75);
+                  strokePath3D(closedPath(doorInset),rgb(contourBase),doorAlpha*.62,.65);
+                  strokePath3D([points[0],doorInset[0]],rgb(contourBase),doorAlpha*.6,.65);
+                  strokePath3D([points[2],doorInset[2]],rgb(contourBase),doorAlpha*.6,.65);
                   strokePath3D([doorBottom,doorTop],rgb(contourBase),doorAlpha*.8,.7);
                   var transomLeft=points[0].map((value,axis)=>value+(points[3][axis]-value)*.8);
                   var transomRight=points[1].map((value,axis)=>value+(points[2][axis]-value)*.8);
@@ -2035,10 +1992,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(path.length>1){
                 if(pane.curtainWall)curtainWallLines.push(path);
                 else windowFrames.push(path);
-                if(!pane.curtainWall&&pane.glass&&projectedWindow(points).right-projectedWindow(points).left>5){
+                if(!pane.curtainWall&&pane.glass&&(detailMode!=="low"||building.final)&&projectedWindow(points).right-projectedWindow(points).left>5){
                   windowFrames.push(partialPath3D(closedPath(pane.glass),amount));
                   if(amount>.7&&(projectedWindow(points).right-projectedWindow(points).left>15||building.final))
-                    windowFrames.push.apply(windowFrames,pane.reveal);
+                    windowFrames.push(pane.reveal[0],pane.reveal[1],pane.reveal[2],pane.reveal[3]);
                 }
               }
             });
@@ -2057,14 +2014,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(detailMode!=="low")factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
         factoryWindows.forEach(function(pane){
           drawWindowLight(pane.points,pane.color,pane.alpha,false,pane.face,pane.glowStrength,true,false);
+          strokePath3D(closedPath(pane.outline),'#050505',.96,compactViewport?3:3.4);
+          strokePath3D(closedPath(pane.outline),'#d7e3e8',.9,compactViewport?1.25:1.5);
+          strokePaths3D(pane.reveal,'#c8d6dd',.88,compactViewport?1:1.2);
+          strokePath3D(closedPath(pane.points),'#eef4f6',.82,compactViewport?.9:1.1);
         });
-        factoryFrames.forEach(function(frame){
-          strokePath3D(closedPath(frame.outline),'#050505',frame.alpha*.96,compactViewport?3:3.4);
-          strokePath3D(closedPath(frame.outline),'#d7e3e8',frame.alpha*.9,compactViewport?1.25:1.5);
-          strokePaths3D(frame.reveals,'#c8d6dd',frame.alpha*.88,compactViewport?1:1.2);
-          strokePath3D(closedPath(frame.glass),'#eef4f6',frame.alpha*.82,compactViewport?.9:1.1);
-        });
-        finalFactory.visibleFrameCount=factoryFrames.length;
         active.forEach(function(building){if(building.final)drawFactoryDetails(building,head,lightNow,insideFactory);});
       }
       function prepareFactoryDetails(building){
@@ -2758,7 +2712,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function mapCableFadeRange(layout){
         var bottom=layout.y+layout.h,gap=height-bottom;
-        return {startY:bottom,endY:portraitMobile?height:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
+        return {startY:bottom,endY:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
       }
       function mapRaster(source,color,layout){
         var layer=document.createElement('canvas'),scale=dpr;
