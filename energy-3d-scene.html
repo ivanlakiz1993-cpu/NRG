@@ -305,17 +305,9 @@
       var cameraForward = [0,0,-1];
       var cameraRight = [1,0,0];
       var cameraUp = [0,1,0];
-      var backgroundLightness = 0;
       var contourMix=0,contourTransition=0,lastContrastTime=0;
       var contourBase=[205,205,205],contourGlint=[250,250,250],contourHalo=[4,4,4];
       var skyLayer=document.createElement("canvas"),skyContext=skyLayer.getContext("2d",{alpha:false,willReadFrequently:false});
-      var cameraTrack;
-      var cameraTrackLength = 0;
-      var cameraTrackDistances = [];
-      var cameraPosition = [0,0,0];
-      var cameraTarget = [0,0,0];
-      var previousTarget = [0,0,0];
-      var lastFrame = 0;
       var sceneTime=0;
       var frameInterval=1000/60;
       var lastRenderTime=-Infinity;
@@ -374,13 +366,19 @@
         margin=margin===undefined?24:margin;
         var cached=screenVisibilityCache.get(points);
         if(cached&&cached.view===viewRevision&&cached.margin===margin)return cached.visible;
-        var projected=points.map(function(p){return projectInto(p[0],p[1],p[2],{});});
+        var minDepth=Infinity,maxDepth=-Infinity;
+        var projected=points.map(function(p){
+          var depth=worldDepth(p);
+          minDepth=Math.min(minDepth,depth);maxDepth=Math.max(maxDepth,depth);
+          return projectInto(p[0],p[1],p[2],{});
+        });
         var visiblePoints=projected.filter(function(p){return p.visible;}),visible=false;
         if(visiblePoints.length){
           var left=Math.min(...visiblePoints.map(p=>p.x)),right=Math.max(...visiblePoints.map(p=>p.x));
           var top=Math.min(...visiblePoints.map(p=>p.y)),bottom=Math.max(...visiblePoints.map(p=>p.y));
           visible=right>=-margin&&left<=width+margin&&bottom>=-margin&&top<=height+margin;
         }
+        if(!visible&&minDepth<=1.6&&maxDepth>1.6)visible=true;
         screenVisibilityCache.set(points,{view:viewRevision,margin:margin,visible:visible});
         return visible;
       }
@@ -805,8 +803,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var color=backgroundColor(currentRouteIndex/(route.length-1));
         var finale=smoothstep((currentRouteIndex-originalRouteEnd+12)/65);
         color=mixColor(color,[0,0,0],finale);
-        var luminance=color[0]*.2126+color[1]*.7152+color[2]*.0722;
-        backgroundLightness=smoothstep((luminance-42)/170);
         function relativeLuminance(c){return c.reduce((sum,v,i)=>{v=v/255;v=v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);return sum+v*[.2126,.7152,.0722][i]},0)}
         function contrast(a,b){var x=relativeLuminance(a),y=relativeLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
         // Choose the stronger polarity instead of interpolating through the background colour.
@@ -853,7 +849,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var color=mixColor(backgroundColor(nearestIndex/(route.length-1)),[0,0,0],smoothstep((nearestIndex-originalRouteEnd+12)/65));
         return color[0]*.2126+color[1]*.7152+color[2]*.0722<12;
       }
-      var streetscape=[];
+      var streetscape=[],streetscapeRenderStats={culledBuildings:0,culledFaces:0,queuedFaces:0};
       var windowLightColors=[[255,228,158],[255,246,224],[212,163,89],[168,209,255]];
       function windowRandom(value){var n=Math.sin(value*127.1+78.233)*43758.5453;return n-Math.floor(n)}
       function routeCenter(z){
@@ -1834,6 +1830,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var lightNow=performance.now();
         var insideFactory=cameraX>84&&cameraX<184&&cameraZ>-214&&cameraZ<-163;
         var queue=[],active=[],factoryWindows=[];
+        var renderStats=streetscapeRenderStats;
+        renderStats.culledBuildings=0;renderStats.culledFaces=0;renderStats.queuedFaces=0;
         function faceDepth(face){return (face.mid[0]-cameraX)*cameraForward[0]+(face.mid[1]-cameraY)*cameraForward[1]+(face.mid[2]-cameraZ)*cameraForward[2]}
         function panePower(building,pane){
           var data=geometryData(pane.points);
@@ -1845,6 +1843,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var grow=drawingProgress(building,head),leave=buildingLeave(building,ahead);
           if((grow<=0&&!(building.final&&insideFactory))||leave<=0||(!building.final&&building.routeIndex===undefined&&building.z>cameraZ-4))return;
           if(compactViewport&&!building.final&&!geometryOnScreen(building.screenBoundsPoints,4)){
+            renderStats.culledBuildings++;
             building.faces.forEach(function(face){
               face.windows.forEach(pane=>windowLightAmount(pane,panePower(building,pane),lightNow,building.final));
             });
@@ -1857,10 +1856,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(!(face.twoSided||face.normal[0]*(cameraX-face.mid[0])+face.normal[1]*(cameraY-face.mid[1])+face.normal[2]*(cameraZ-face.mid[2])>0))return;
             var projected=projectedPolygon(face.points);
             if(!polygonOnScreen(projected,2)){
+              renderStats.culledFaces++;
               // Keep the original light-onset state even while a facade is outside the viewport.
               if(projected.length>=3)face.windows.forEach(pane=>windowLightAmount(pane,panePower(building,pane),lightNow,building.final));
               return;
             }
+            renderStats.queuedFaces++;
             queue.push({building:building,face:face,grow:grow,leave:leave,roofHeight:roofHeight,fade:fade,depth:faceDepth(face)});
           });
         });
@@ -2710,7 +2711,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function mapCableFadeRange(layout){
         var bottom=layout.y+layout.h,gap=height-bottom;
-        return {startY:bottom,endY:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
+        return {startY:bottom,endY:compactViewport?height:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
       }
       function mapRaster(source,color,layout){
         var layer=document.createElement('canvas'),scale=dpr;

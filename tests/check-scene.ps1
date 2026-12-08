@@ -31,6 +31,13 @@ $checks = @'
         if(compactViewport)check(compactLineScale<1&&cameraZ===at(compactCheckIndex)[2]+22,'Compact view keeps desktop camera distance while reducing render detail');
         var onscreenBuildings=streetscape.filter(building=>!building.final&&geometryOnScreen(building.screenBoundsPoints,36)).length;
         if(compactViewport)check(onscreenBuildings<streetscape.filter(building=>!building.final).length,'Off-screen buildings are culled on compact displays ('+onscreenBuildings+')');
+        if(compactViewport){
+          var savedCompactProgress=scrollProgress;
+          scrollProgress=sceneProgressAt(compactCheckIndex);draw();
+          check(streetscapeRenderStats.culledBuildings>0&&streetscapeRenderStats.culledFaces>0&&streetscapeRenderStats.queuedFaces>0,
+            'Compact rendering skips off-screen buildings and facade polygons ('+JSON.stringify(streetscapeRenderStats)+')');
+          scrollProgress=savedCompactProgress;draw();
+        }
         var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower);
         var curtainWallPanes=curtainWallBuildings.flatMap(building=>building.faces.flatMap(face=>face.windows));
         var towerPanes=streetscape.filter(building=>building.businessTower).flatMap(building=>building.faces.flatMap(face=>face.windows));
@@ -237,6 +244,7 @@ $checks = @'
         var fadeRange=mapCableFadeRange(layout);
         var targetY=fadeRange.startY;
         check(entries.every(p=>p[1]===targetY&&p[1]>=layout.y+layout.h&&p[1]<height),'Cable endpoints meet the map edge before fading beneath it');
+        if(compactViewport)check(fadeRange.endY===height,'Compact cable fade reaches the bottom edge of the viewport');
         check(mapCableFadeAlpha(fadeRange.startY,fadeRange)===1&&Math.abs(mapCableFadeAlpha((fadeRange.startY+fadeRange.endY)*.5,fadeRange)-.5)<.001&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0,'Cable lines fade smoothly into darkness beneath the map');
         var fadePathSamples=Array.from({length:101},(_,index)=>mapCablePoint(1,index/100,layout));
         check(mapCableFadeAlpha(entries[0][1],fadeRange)===1&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0&&fadePathSamples.some(p=>p[1]>fadeRange.startY&&p[1]<fadeRange.endY),'Conductors pass through the fade band beneath the map');
