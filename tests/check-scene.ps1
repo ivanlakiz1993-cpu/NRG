@@ -21,6 +21,11 @@ $checks = @'
       function moveTo(x){var index=nearestRouteIndex(x,-185,originalRouteEnd);scrollProgress=sceneProgressAt(index);draw();}
       try{
         check(width===viewport[0]&&height===viewport[1],'Exact requested canvas viewport');
+        check(compactViewport===(width<=900||matchMedia('(pointer: coarse)').matches),'Tablet and mobile rendering profile is selected');
+        var compactCheckIndex=100;camera(compactCheckIndex);prepareView();
+        if(compactViewport)check(compactLineScale<1&&cameraZ===at(compactCheckIndex)[2]+24,'Compact view uses thinner lines and only a slight camera retreat');
+        var onscreenBuildings=streetscape.filter(building=>!building.final&&geometryOnScreen(building.screenBoundsPoints,36)).length;
+        if(compactViewport)check(onscreenBuildings<streetscape.filter(building=>!building.final).length,'Off-screen buildings are culled on compact displays ('+onscreenBuildings+')');
         var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower);
         var curtainWallPanes=curtainWallBuildings.flatMap(building=>building.faces.flatMap(face=>face.windows));
         var towerPanes=streetscape.filter(building=>building.businessTower).flatMap(building=>building.faces.flatMap(face=>face.windows));
@@ -56,6 +61,12 @@ $checks = @'
         check(new Set(panes).size===panes.length,'Facade sections do not share mutable windows');
         var recessedPanes=panes.filter(pane=>pane.glass&&pane.reveal);
         check(recessedPanes.length>0&&recessedPanes.every(pane=>pane.glass.length===4&&pane.reveal.length===4&&pane.reveal.every(path=>path.length===2)),'Workshop windows have recessed glass and four-sided reveals '+recessedPanes.length+'/'+panes.length);
+        check(finalFactory.faces.every(face=>face.windows.every(pane=>{
+          if(!pane.glass)return true;
+          var outer=pane.points.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/pane.points.length),[0,0,0]);
+          var glass=pane.glass.reduce((sum,p)=>sum.map((value,axis)=>value+p[axis]/pane.glass.length),[0,0,0]);
+          return Math.hypot(...outer.map((value,axis)=>value-glass[axis]))>.15;
+        })),'Workshop glazing sits visibly behind the outer wall frames');
         var factoryReliefFaces=finalFactory.faces.filter(face=>face.factoryRelief).length;
         check(factoryReliefFaces>=20,'Workshop portal walls have lightweight raised support piers '+factoryReliefFaces);
         check(finalFactory.faces.every(f=>f.windows.every(w=>w.points.every(p=>p.every((v,axis)=>v>=Math.min(...f.points.map(q=>q[axis]))-.001&&v<=Math.max(...f.points.map(q=>q[axis]))+.001)))),'Every pane stays inside its own facade');

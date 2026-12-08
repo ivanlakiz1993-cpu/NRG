@@ -294,7 +294,7 @@
       var width = 0;
       var height = 0;
       var dpr = 1;
-      var portraitMobile=false;
+      var portraitMobile=false,compactViewport=false,compactLineScale=1;
       var focal = 600;
       var scrollProgress = 0;
       var introProgress=0,introStartTime=0,introDuration=2600,introScrollDistance=0,introStartScrollY=0,introBaseOffset=0;
@@ -325,7 +325,7 @@
       var reduceMotion=motionQuery.matches;
       // Geometry is immutable. Keep derived paths until their shape or camera changes.
       var pathData=new WeakMap(),projectedPaths=new WeakMap(),projectedWindows=new WeakMap(),viewKey='',viewRevision=0;
-      var combinedStrokes=new WeakMap(),ribbonCache=[];
+      var combinedStrokes=new WeakMap(),ribbonCache=[],screenVisibilityCache=new WeakMap();
       function geometryData(points){
         var data=pathData.get(points);
         if(!data){
@@ -353,7 +353,7 @@
         var key=[width,height,dpr,cameraX,cameraY,cameraZ,...cameraForward].join();
         if(key===viewKey)return;
         viewKey=key;viewRevision++;
-        projectedPaths=new WeakMap();projectedWindows=new WeakMap();
+        projectedPaths=new WeakMap();projectedWindows=new WeakMap();screenVisibilityCache=new WeakMap();
       }
       function projectedPolygon(points){
         var projected=projectedPaths.get(points);
@@ -369,10 +369,25 @@
         }
         return right>=-margin&&left<=width+margin&&bottom>=-margin&&top<=height+margin;
       }
+      function geometryOnScreen(points,margin){
+        if(!points||points.length<2)return false;
+        margin=margin===undefined?24:margin;
+        var cached=screenVisibilityCache.get(points);
+        if(cached&&cached.view===viewRevision&&cached.margin===margin)return cached.visible;
+        var projected=points.map(function(p){return projectInto(p[0],p[1],p[2],{});});
+        var visiblePoints=projected.filter(function(p){return p.visible;}),visible=false;
+        if(visiblePoints.length){
+          var left=Math.min(...visiblePoints.map(p=>p.x)),right=Math.max(...visiblePoints.map(p=>p.x));
+          var top=Math.min(...visiblePoints.map(p=>p.y)),bottom=Math.max(...visiblePoints.map(p=>p.y));
+          visible=right>=-margin&&left<=width+margin&&bottom>=-margin&&top<=height+margin;
+        }
+        screenVisibilityCache.set(points,{view:viewRevision,margin:margin,visible:visible});
+        return visible;
+      }
       function shouldDrawFineSurface(points){
-        if(!desktopPerformanceMode||detailMode!=="low")return true;
         var projected=projectedPolygon(points);
         if(!polygonOnScreen(projected,2))return false;
+        if(!desktopPerformanceMode||detailMode!=="low")return true;
         var left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
         for(var i=0;i<projected.length;i++){
           var p=projected[i];left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
@@ -448,7 +463,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function camera(i){
         var head=at(i), rear=at(i-38);
-        cameraX=head[0]*.88; cameraY=3.7+Math.min(2,head[1]*.1); cameraZ=head[2]+22;
+        cameraX=head[0]*.88; cameraY=3.7+Math.min(2,head[1]*.1); cameraZ=head[2]+(compactViewport?24:22);
         function unit(v){var l=Math.hypot(...v)||1;return v.map(n=>n/l)}
         var turn=smoothstep((i-originalRouteEnd)/90);
         var before=at(i-18),after=at(i+18),heading=unit([after[0]-before[0],0,after[2]-before[2]]);
@@ -508,15 +523,16 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(width===nextWidth&&height===nextHeight&&canvas.width>0&&canvas.height>0)return;
         width=nextWidth; height=nextHeight;
         var connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
-        var mobile=matchMedia("(max-width: 700px), (pointer: coarse)").matches;
-        desktopPerformanceMode=width>700&&!matchMedia("(pointer: coarse)").matches;
+        compactViewport=matchMedia("(max-width: 900px), (pointer: coarse)").matches;
+        compactLineScale=compactViewport?.72:1;
+        desktopPerformanceMode=!compactViewport;
         var cores=navigator.hardwareConcurrency||4;
         var limitedConnection=connection&&(connection.saveData||/[2]g/.test(connection.effectiveType||""));
-        quality=(mobile||cores<=4||limitedConnection)?"low":"high";
+        quality=(compactViewport||cores<=4||limitedConnection)?"low":"high";
         if(!adaptiveInitialized){initialDetailMode=quality;detailMode=quality;adaptiveInitialized=true;}
         frameInterval=quality==="low"?1000/30:1000/60;
         portraitMobile=window.innerWidth<600&&window.innerHeight>window.innerWidth*1.2;
-        var targetDpr=mobile?1.5:width<=1200?1.35:1.5;
+        var targetDpr=compactViewport?1.25:width<=1200?1.35:1.5;
         dpr=Math.min(window.devicePixelRatio||1,targetDpr);
         var pixelBudget=detailMode==="low"?3000000:4200000;
         dpr=Math.min(dpr,Math.sqrt(pixelBudget/(width*height)));
@@ -527,7 +543,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.setTransform(dpr,0,0,dpr,0,0);
         ctx.imageSmoothingEnabled=true;
         ctx.imageSmoothingQuality="high";
-        focal=(portraitMobile?width*.82:Math.min(width,height)*1.04);
+        focal=(portraitMobile?width*1.08:Math.min(width,height)*1.16);
         render(performance.now()/1000);
         if(!sceneRendered){
           sceneRendered=true;loader.classList.add("has-scene");
@@ -680,7 +696,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();
         ctx.globalAlpha=alpha;
         ctx.strokeStyle=color;
-        ctx.lineWidth=lineWidth;
+        ctx.lineWidth=lineWidth*compactLineScale;
         ctx.lineCap="round"; ctx.lineJoin="round";
         ctx.setLineDash(dash||[]);
         ctx.lineDashOffset=dashOffset||0;
@@ -700,7 +716,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();
         ctx.globalAlpha=alpha;
         ctx.strokeStyle=color;
-        ctx.lineWidth=lineWidth;
+        ctx.lineWidth=lineWidth*compactLineScale;
         ctx.lineCap="round";ctx.lineJoin="round";
         ctx.setLineDash([]);
         ctx.stroke(trace);
@@ -710,7 +726,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function strokeRange3D(points,start,end,color,alpha,lineWidth) {
         if(end-start<1) return;
         ctx.save();
-        ctx.globalAlpha=alpha; ctx.strokeStyle=color; ctx.lineWidth=lineWidth;
+        ctx.globalAlpha=alpha; ctx.strokeStyle=color; ctx.lineWidth=lineWidth*compactLineScale;
         ctx.lineCap="round"; ctx.lineJoin="round";
         ctx.beginPath();
         var open=false;
@@ -732,7 +748,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var j=1;j<projected.length;j++) ctx.lineTo(projected[j].x,projected[j].y);
         ctx.closePath();
         if(fill) { ctx.fillStyle=fill; ctx.fill(); }
-        if(stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=1; ctx.stroke(); }
+        if(stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=compactLineScale; ctx.stroke(); }
         ctx.restore();
       }
 
@@ -976,7 +992,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   var glass=points.map(function(p,index){
                     var xInset=index===0||index===3?insetX:-insetX;
                     var yInset=index<2?insetY:-insetY;
-                    return [p[0]+xInset,p[1]+yInset,p[2]+.08];
+                    return [p[0]+xInset,p[1]+yInset,p[2]-.2];
                   });
                   return Object.assign({},pane,{points:points,glass:glass,
                     reveal:points.map(function(point,index){return [point,glass[index]];})});
@@ -1228,7 +1244,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var centre=pane.points.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/pane.points.length),[0,0,0]);
               var normalLength=Math.hypot(...face.normal)||1;
               pane.glass=pane.points.map(function(point){
-                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.9+face.normal[axis]/normalLength*.045);
+                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.82-face.normal[axis]/normalLength*.2);
               });
               pane.reveal=pane.points.map(function(point,index){return [point,pane.glass[index]];});
             });
@@ -1250,7 +1266,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             face.edgePaths.push(Math.abs(a[1]-c[1])>.12&&a[1]>c[1]?[c,a]:[a,c]);
           }
         });
-        b.bounds={minX:Math.min(...vertices.map(p=>p[0])),maxX:Math.max(...vertices.map(p=>p[0])),minZ:Math.min(...vertices.map(p=>p[2])),maxZ:Math.max(...vertices.map(p=>p[2]))};
+        b.bounds={minX:Math.min(...vertices.map(p=>p[0])),maxX:Math.max(...vertices.map(p=>p[0])),
+          minY:0,maxY:b.roofHeight,minZ:Math.min(...vertices.map(p=>p[2])),maxZ:Math.max(...vertices.map(p=>p[2]))};
+        b.screenBoundsPoints=[];
+        for(var boundX of [b.bounds.minX,b.bounds.maxX])
+          for(var boundY of [b.bounds.minY,b.bounds.maxY])
+            for(var boundZ of [b.bounds.minZ,b.bounds.maxZ])b.screenBoundsPoints.push([boundX,boundY,boundZ]);
+        b.screenBoundsPoints.push([(b.bounds.minX+b.bounds.maxX)*.5,b.roofHeight*.5,(b.bounds.minZ+b.bounds.maxZ)*.5]);
       });
       // The river leads out of the hall to a wide hydroelectric dam.
       var hydroPanels=[],hydroPaths=[];
@@ -1821,6 +1843,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var ahead=building.routeIndex===undefined?head[2]-building.z:building.routeIndex-currentRouteIndex;
           var grow=drawingProgress(building,head),leave=buildingLeave(building,ahead);
           if((grow<=0&&!(building.final&&insideFactory))||leave<=0||(!building.final&&building.routeIndex===undefined&&building.z>cameraZ-4))return;
+          if(compactViewport&&!building.final&&!geometryOnScreen(building.screenBoundsPoints,4)){
+            building.faces.forEach(function(face){
+              face.windows.forEach(pane=>windowLightAmount(pane,panePower(building,pane),lightNow,building.final));
+            });
+            return;
+          }
           active.push(building);
           var roofHeight=building.roofHeight;
           var fade=(building.final?1:(.55+.45*(1-smoothstep((ahead-8)/62))))*Math.min(1,grow*6)*leave;
@@ -1838,7 +1866,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         queue.sort((a,b)=>b.depth-a.depth);
         prepareFactoryDetails(finalFactory);
         var factoryGrow=drawingProgress(finalFactory,head);
-        var equipmentDepth=finalFactory.detailPanels.filter(p=>detailAmount(factoryGrow,p.stage)>.01).map(function(panel){
+        var equipmentDepth=finalFactory.detailPanels.filter(p=>detailAmount(factoryGrow,p.stage)>.01&&shouldDrawFineSurface(p.points)).map(function(panel){
           return {building:finalFactory,face:{points:panel.points},grow:1};
         });
         prepareDepth(queue.concat(equipmentDepth,head[0]>188?hydroDepthEntries:[]));
@@ -1961,15 +1989,15 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(path.length>1){
                 if(pane.curtainWall)curtainWallLines.push(path);
                 else windowFrames.push(path);
-                if(!pane.curtainWall&&pane.glass&&detailMode!=="low"&&projectedWindow(points).right-projectedWindow(points).left>7){
+                if(!pane.curtainWall&&pane.glass&&(detailMode!=="low"||building.final)&&projectedWindow(points).right-projectedWindow(points).left>5){
                   windowFrames.push(partialPath3D(closedPath(pane.glass),amount));
-                  if(amount>.7&&projectedWindow(points).right-projectedWindow(points).left>15)
+                  if(amount>.7&&(projectedWindow(points).right-projectedWindow(points).left>15||building.final))
                     windowFrames.push(pane.reveal[0],pane.reveal[1],pane.reveal[2],pane.reveal[3]);
                 }
               }
             });
-            strokePaths3D(windowFrames,'#070707',fade*contourTransition*.22,1.5);
-            strokePaths3D(windowFrames,gradient,fade*.92,.65);
+            strokePaths3D(windowFrames,'#070707',fade*(building.final?.42:contourTransition*.22),building.final?1.8:1.5);
+            strokePaths3D(windowFrames,gradient,fade*(building.final?.95:.92),building.final?.85:.65);
             strokePaths3D(curtainWallLines,gradient,fade*.92,.65);
             ctx.restore();
         });
@@ -1983,11 +2011,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(detailMode!=="low")factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
         factoryWindows.forEach(function(pane){
           drawWindowLight(pane.points,pane.color,pane.alpha,true,pane.face,pane.glowStrength,true);
-          strokePath3D(closedPath(pane.outline),rgb(contourBase),.82,.85);
-          if(detailMode!=="low"){
-            strokePaths3D(pane.reveal,rgb(contourBase),.68,.7);
-            strokePath3D(closedPath(pane.points),rgb(contourGlint),.76,.7);
-          }
+          strokePath3D(closedPath(pane.outline),rgb(contourBase),detailMode==="low"?.92:.82,compactViewport?1.1:1.25);
+          strokePaths3D(pane.reveal,rgb(contourBase),detailMode==="low"?.78:.68,compactViewport?.75:.9);
+          strokePath3D(closedPath(pane.points),rgb(contourGlint),detailMode==="low"?.85:.76,compactViewport?.7:.85);
         });
         active.forEach(function(building){if(building.final)drawFactoryDetails(building,head,lightNow,insideFactory);});
       }
@@ -2024,12 +2050,24 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           for(var ribZ of [-6,-94])line(roofProfile.map(function(point){return [point[0],point[1]-.12,ribZ];}),.56,.72);
           // Interior glazing stays dark; these panes are never passed through the light sequence.
           for(var wallX of [-28.47,21.53]){
+            var wallInward=wallX<0?1:-1,windowDepth=.42;
             for(var windowRow=0;windowRow<2;windowRow++){
               var windowY=windowRow?14.1:9;
               for(var windowZ of [-17,-50,-83]){
                 var interiorWindow=[[wallX,windowY,windowZ-7],[wallX,windowY,windowZ+7],[wallX,windowY+3,windowZ+7],[wallX,windowY+3,windowZ-7]];
+                var innerWindow=[[wallX+wallInward*windowDepth,windowY+.2,windowZ-6.6],
+                  [wallX+wallInward*windowDepth,windowY+.2,windowZ+6.6],
+                  [wallX+wallInward*windowDepth,windowY+2.8,windowZ+6.6],
+                  [wallX+wallInward*windowDepth,windowY+2.8,windowZ-6.6]];
                 panel(interiorWindow,.55,'#000000');
+                for(var revealEdge=0;revealEdge<4;revealEdge++){
+                  var nextReveal=(revealEdge+1)%4;
+                  panel([interiorWindow[revealEdge],interiorWindow[nextReveal],innerWindow[nextReveal],innerWindow[revealEdge]],.555,'#000000');
+                }
                 line(interiorWindow.concat([interiorWindow[0]]),.56,.72);
+                line(innerWindow.concat([innerWindow[0]]),.57,.58);
+                for(var revealCorner=0;revealCorner<4;revealCorner++)
+                  line([interiorWindow[revealCorner],innerWindow[revealCorner]],.57,.56);
               }
             }
           }
@@ -2247,6 +2285,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           });
           var detailIndex=0;
           building.detailPaths.forEach(function(path){
+            if(compactViewport&&!geometryOnScreen(path.points,3))return;
             if(detailMode==="low"&&path.weight<.5&&detailIndex++%3!==0)return;
             var points=partialPath3D(path.points,detailAmount(grow,path.stage));
             if(path.weight>=.75)strokePath3D(points,rgb(contourHalo),.14,1.5);
@@ -2431,14 +2470,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               }
               if(layer===0){
                 ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.24:.22);ctx.strokeStyle=fadeStyle(data.haloColor);
-                ctx.lineWidth=(lowQuality?6:8)*data.weight;
+                ctx.lineWidth=(lowQuality?6:8)*data.weight*compactLineScale;
               }else if(layer===1){
                 ctx.globalAlpha=style.fade*reveal*data.pulses[pulseIndex].fade*(lowQuality?.9:.84);
                 ctx.strokeStyle=fadeStyle(lowQuality?data.coreColor:style.tone);
-                ctx.lineWidth=(lowQuality?2:2.7)*data.weight;
+                ctx.lineWidth=(lowQuality?2:2.7)*data.weight*compactLineScale;
               }else{
                 ctx.globalAlpha=style.hot*style.fade*.86*reveal*data.pulses[pulseIndex].fade;ctx.strokeStyle=fadeStyle('rgb(255,255,255)');
-                ctx.lineWidth=.85*data.weight;
+                ctx.lineWidth=.85*data.weight*compactLineScale;
               }
               ctx.stroke();
             }
@@ -2454,7 +2493,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(projectedHead.visible&&!visibleAt(projectedHead.x,projectedHead.y,1/projectedHead.depth))
                 projectedHead.visible=false;
             }
-            if(projectedHead.visible){
+            if(projectedHead.visible&&(!screenSpace||!fadeRange||projectedHead.y<fadeRange.startY-2)){
               ctx.globalAlpha=reveal*data.pulses[pulseIndex].fade*(screenSpace?mapCableFadeAlpha(projectedHead.y,fadeRange):1);ctx.fillStyle='#fff';ctx.beginPath();
               ctx.arc(projectedHead.x,projectedHead.y,Math.max(1.2,2*data.weight),0,Math.PI*2);ctx.fill();
             }
@@ -2535,9 +2574,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var x=p.x+(t-.5)*span*ux+nx*jitter,y=p.y+(t-.5)*span*uy+ny*jitter;
             if(step===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
           }
-          ctx.globalAlpha=.55*flash;ctx.strokeStyle='#91cbff';ctx.lineWidth=3.1;ctx.stroke();
-          ctx.globalAlpha=flash;ctx.strokeStyle='#ffffff';ctx.lineWidth=.8;ctx.stroke();
-          ctx.globalAlpha=flash*.55;ctx.strokeStyle='#a9dfff';ctx.lineWidth=.75;
+          ctx.globalAlpha=.55*flash;ctx.strokeStyle='#91cbff';ctx.lineWidth=3.1*compactLineScale;ctx.stroke();
+          ctx.globalAlpha=flash;ctx.strokeStyle='#ffffff';ctx.lineWidth=.8*compactLineScale;ctx.stroke();
+          ctx.globalAlpha=flash*.55;ctx.strokeStyle='#a9dfff';ctx.lineWidth=.75*compactLineScale;
           var forkStart=Math.min(3,boltSteps),forkMid=Math.min(4,boltSteps),forkEnd=Math.min(5,boltSteps);
           var t0=forkStart/boltSteps,j0=Math.sin(j*12.7+forkStart*8.3)*span*.17;
           var t1=forkMid/boltSteps,j1=Math.sin(j*12.7+forkMid*8.3)*span*.17;
@@ -2712,7 +2751,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function strokeScreenPath(points,color,alpha,lineWidth){
         if(points.length<2||alpha<=0)return;
-        ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=lineWidth;
+        ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineWidth=lineWidth*compactLineScale;
         ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();
         ctx.moveTo(points[0][0],points[0][1]);
         for(var index=1;index<points.length;index++)ctx.lineTo(points[index][0],points[index][1]);
@@ -2745,7 +2784,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
-          ctx.lineWidth=Math.max(.68,.58/scale);ctx.globalAlpha=.9;
+          ctx.lineWidth=Math.max(.52,.46/scale)*compactLineScale;ctx.globalAlpha=.9;
           lane.parts.forEach(function(part,partIndex){
             // Keep the northern islands the same violet as their mainland region.
             var colorLane=part.id==='RU-SA'?1:index,color=mixColor(wireColors[colorLane],[220,246,255],.35);
@@ -2758,9 +2797,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(amount<part.length&&!reduceMotion&&showEmber){
               var tail=Math.min(amount,13/scale);
               ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.65;
-              ctx.strokeStyle=rgb(color);ctx.globalAlpha=.18;ctx.lineWidth=5/scale;
+              ctx.strokeStyle=rgb(color);ctx.globalAlpha=.18;ctx.lineWidth=4/scale*compactLineScale;
               strokeBurnRange(part,from+amount-tail,tail);
-              ctx.globalAlpha=.65;ctx.strokeStyle=rgb(mixColor(color,[255,255,255],.62));ctx.lineWidth=1.4/scale;
+              ctx.globalAlpha=.65;ctx.strokeStyle=rgb(mixColor(color,[255,255,255],.62));ctx.lineWidth=1.15/scale*compactLineScale;
               strokeBurnRange(part,from+amount-tail,tail);
               var position=((from+amount)%part.length+part.length)%part.length,p=part.svg.getPointAtLength(position);
               var head=[layout.x+p.x*scale,layout.y+p.y*scale];
@@ -2798,7 +2837,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var spark=0;spark<(detailMode==="low"?4:8);spark++){
           var phase=(time*1.35+spark*.173+lane*.31)%1,angle=spark*2.399+lane*1.7;
           var distance=2+phase*(9+(spark%3)*4),dx=Math.cos(angle),dy=Math.sin(angle);
-          ctx.globalAlpha=(1-phase)*(1-phase)*.85;ctx.strokeStyle=rgb(color);ctx.lineWidth=.65;
+          ctx.globalAlpha=(1-phase)*(1-phase)*.85;ctx.strokeStyle=rgb(color);ctx.lineWidth=.65*compactLineScale;
           ctx.beginPath();ctx.moveTo(head[0]+dx*distance,head[1]+dy*distance+phase*phase*5);
           ctx.lineTo(head[0]+dx*(distance+2.2),head[1]+dy*(distance+2.2)+phase*phase*5);ctx.stroke();
         }
