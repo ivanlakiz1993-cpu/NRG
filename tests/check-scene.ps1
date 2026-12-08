@@ -21,8 +21,10 @@ $checks = @'
       function moveTo(x){var index=nearestRouteIndex(x,-185,originalRouteEnd);scrollProgress=sceneProgressAt(index);draw();}
       try{
         check(width===viewport[0]&&height===viewport[1],'Exact requested canvas viewport');
-        var curtainWallPanes=streetscape.filter(building=>building.businessTower).flatMap(building=>building.faces.flatMap(face=>face.windows));
-        check(curtainWallPanes.length>0&&curtainWallPanes.every(pane=>pane.curtainWall&&!pane.glass),'Office tower glazing uses large unframed panes');
+        var curtainWallBuildings=streetscape.filter(building=>building.variant===4&&!building.final);
+        var curtainWallPanes=curtainWallBuildings.flatMap(building=>building.faces.flatMap(face=>face.windows));
+        var towerPanes=streetscape.filter(building=>building.businessTower).flatMap(building=>building.faces.flatMap(face=>face.windows));
+        check(curtainWallPanes.length>0&&curtainWallPanes.every(pane=>pane.curtainWall&&!pane.glass)&&towerPanes.every(pane=>!pane.curtainWall),'Rounded facade uses large unframed glass panels');
         var savedMotion=reduceMotion,sceneClock=performance.now,reverseWindowMismatches=[];
         reduceMotion=true;performance.now=function(){return 10000;};
         function resetWindowState(){streetscape.forEach(function(building){building.faces.forEach(function(face){face.windows.forEach(function(pane){pane.lightOnset=-1;});});});}
