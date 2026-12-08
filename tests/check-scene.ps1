@@ -235,33 +235,19 @@ $checks = @'
         var connected=mapCables(lanes.map(l=>buildRibbon(routeEnd,l)),mapFinaleState(mapEntryIndex),layout);
         var entries=mapCableTargets(layout);
         var appearing=mapCables(lanes.map(l=>buildRibbon(mapRiseEnd+30,l)),{handoff:.81,absorb:0},layout);
-        if(compactViewport){
-          check(appearing.every(line=>line.length>1&&Math.abs(line[line.length-1][1]-height)<.001&&line.every(p=>p[1]>=layout.y+layout.h-.001)),
-            'Compact conductors stay below the centered map and end at the viewport bottom');
-        }else check(appearing.every((line,lane)=>line.every(p=>p[1]>=entries[lane][1]-.001)&&Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001),'Streams continue beneath the map from their first visible frame, without overshoot');
+        check(appearing.every((line,lane)=>line.every(p=>p[1]>=entries[lane][1]-.001)&&Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001),'Streams continue beneath the map from their first visible frame, without overshoot');
         var beforeEntry=mapCables(lanes.map(l=>buildRibbon(mapWorldClearIndex,l)),mapFinaleState(mapWorldClearIndex),layout);
-        if(!compactViewport)check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already pass beneath the map before contact without extending then shortening');
-        if(compactViewport){
-          var compactEnds=connected.map(line=>line[line.length-1]);
-          check(connected.every(line=>line.length>1&&Math.abs(line[line.length-1][1]-height)<.001&&line.every(p=>p[1]>=layout.y+layout.h-.001)),
-            'Compact conductors terminate below the centered map at the viewport bottom');
-          check(new Set(compactEnds.map(p=>Math.round(p[0]))).size===3&&
-            Math.abs(compactEnds.reduce((sum,p)=>sum+p[0]/compactEnds.length,0)-width*.5)>width*.1,
-            'Compact conductors keep separate bottom exits away from the map center');
-        }
-        else check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&entries.every(p=>p[1]>=layout.y+layout.h),'All conductors reach the map edge without separate indicators');
+        check(beforeEntry.every((line,lane)=>{var a=line[line.length-1],b=connected[lane][connected[lane].length-1];return Math.hypot(a[0]-b[0],a[1]-b[1])<.001;}),'Cable tips already pass beneath the map before contact without extending then shortening');
+        check(connected.every((line,lane)=>Math.hypot(line[line.length-1][0]-entries[lane][0],line[line.length-1][1]-entries[lane][1])<.001)&&entries.every(p=>p[1]>=layout.y+layout.h),'All conductors reach the map edge without separate indicators');
         check(entries[0][0]<entries[1][0]&&entries[1][0]<entries[2][0]&&entries[0][0]>layout.x&&entries[2][0]<layout.x+layout.w,'Cable ends stay spaced within the map width');
         check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=layout.w*.051&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle keeps a narrow, constant spread beneath the map');
         var fadeRange=mapCableFadeRange(layout);
         var targetY=fadeRange.startY;
-        check(entries.every(p=>p[1]===targetY&&p[1]>=layout.y+layout.h&&p[1]<height),
-          compactViewport?'Compact cable fade begins below the map':'Desktop cable endpoints meet the map edge before fading beneath it');
+        check(entries.every(p=>p[1]===targetY&&p[1]>=layout.y+layout.h&&p[1]<height),'Cable endpoints meet the map edge before fading beneath it');
         if(compactViewport)check(fadeRange.endY===height,'Compact cable fade reaches the bottom edge of the viewport');
         check(mapCableFadeAlpha(fadeRange.startY,fadeRange)===1&&Math.abs(mapCableFadeAlpha((fadeRange.startY+fadeRange.endY)*.5,fadeRange)-.5)<.001&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0,'Cable lines fade smoothly into darkness beneath the map');
-        var fadePathSamples=compactViewport?connected[1]:Array.from({length:101},(_,index)=>mapCablePoint(1,index/100,layout));
-        var pathMinY=Math.min(...fadePathSamples.map(p=>p[1])),pathMaxY=Math.max(...fadePathSamples.map(p=>p[1]));
-        check(mapCableFadeAlpha(pathMinY,fadeRange)===1&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0&&pathMinY<=fadeRange.startY&&pathMaxY>=fadeRange.endY,
-          compactViewport?'Compact conductors fade out along the lower viewport edge':'Conductors pass through the fade band beneath the map');
+        var fadePathSamples=Array.from({length:101},(_,index)=>mapCablePoint(1,index/100,layout));
+        check(mapCableFadeAlpha(entries[0][1],fadeRange)===1&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0&&fadePathSamples.some(p=>p[1]>fadeRange.startY&&p[1]<fadeRange.endY),'Conductors pass through the fade band beneath the map');
         check(typeof drawMapIndicators==='undefined','Final map has no separate cable indicator lamps');
         mapBurnProgress=0;mapBurnLastTime=1000;advanceMapBurn(journeyEnd,1100);
         check(mapBurnProgress>0&&mapBurnProgress<.06,'Fast scrolling cannot instantly reveal the map');

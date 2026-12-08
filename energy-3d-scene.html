@@ -2711,8 +2711,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function mapCableFadeRange(layout){
         var bottom=layout.y+layout.h,gap=height-bottom;
-        return {startY:compactViewport?Math.max(bottom,height*.78):bottom,
-          endY:compactViewport?height:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
+        return {startY:bottom,endY:compactViewport?height:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
       }
       function mapRaster(source,color,layout){
         var layer=document.createElement('canvas'),scale=dpr;
@@ -2767,46 +2766,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function mapCables(ribbons,state,layout){
         if(state.absorb>=1)return [[],[],[]];
-        if(compactViewport){
-          var lowerMapEdge=layout.y+layout.h;
-          return ribbons.map(function(line,lane){
-            var projected=[];
-            for(var point of line){
-              var p=projectInto(...point,{});
-              if(p.visible)projected.push([p.x,p.y]);
-            }
-            var belowMap=[];
-            for(var index=1;index<projected.length;index++){
-              var a=projected[index-1],b=projected[index];
-              if((a[1]<lowerMapEdge&&b[1]>=lowerMapEdge)||(a[1]>=lowerMapEdge&&b[1]<lowerMapEdge)){
-                var t=(lowerMapEdge-a[1])/(b[1]-a[1]);
-                belowMap.push([a[0]+(b[0]-a[0])*t,lowerMapEdge]);
-              }
-              if(b[1]>=lowerMapEdge&&b[1]<=height)belowMap.push(b);
-            }
-            if(!belowMap.length){
-              var source=projected.find(p=>p[1]>=lowerMapEdge)||projected[projected.length-1];
-              if(source)belowMap.push([source[0],Math.max(lowerMapEdge,height*.78)]);
-              else if(line.length){
-                var sourcePoint=line.reduce(function(best,point){
-                  return Math.abs(worldDepth(point)-220)<Math.abs(worldDepth(best)-220)?point:best;
-                },line[0]);
-                var screenPoint=projectInto(cameraX+220,sourcePoint[1],sourcePoint[2],{});
-                if(Number.isFinite(screenPoint.x)){
-                  var side=screenPoint.x>=width*.5?1:-1;
-                  var bottomX=width*.5+side*width*.2+(lane-1)*Math.max(2,width*.007);
-                  belowMap.push([bottomX,Math.max(lowerMapEdge,height*.78)]);
-                }
-              }
-            }
-            if(belowMap.length){
-              var last=belowMap[belowMap.length-1],previous=belowMap[belowMap.length-2];
-              var slope=previous&&last[1]!==previous[1]?(last[0]-previous[0])/(last[1]-previous[1]):0;
-              belowMap.push([last[0]+slope*(height-last[1]),height]);
-            }
-            return belowMap;
-          });
-        }
         var entries=mapCableTargets(layout);
         // Settle the conductors beneath the map before their gradient fade begins.
         var alignment=smoothstep(state.handoff/.8);
