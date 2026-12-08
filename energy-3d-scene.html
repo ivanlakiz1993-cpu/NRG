@@ -891,6 +891,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(detail&&span>.55&&(!isMainFactoryHall||span>1.5)&&(!isLeftFactoryAnnex||span>1.5)){
               var windowStyle=building.refinedPair||building.businessTower?3:building.final||building.office?2:building.variant%4;
               var curtainWall=building.variant===4&&!building.final&&!building.refinedPair&&!building.businessTower;
+              var streetDoorEligible=!curtainWall&&!building.final&&!building.refinedPair&&!building.businessTower&&!building.office;
               var streetFacade=Math.abs(bottom[j][2]-bottom[i][2])<.08&&bottom[i][2]>z-1.2;
               var officeStreetSide=building.office&&Math.abs(bottom[i][0]-(x-w*.5))<.08&&Math.abs(bottom[j][0]-(x-w*.5))<.08;
               var rows=building.office?2:curtainWall?1:building.refinedPair?Math.max(1,Math.floor((Math.min(tops[i],tops[j])-y0)/4.6)):
@@ -909,9 +910,25 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(building.final&&wy<6.5)continue;
                 var ax=bottom[i][0]+(bottom[j][0]-bottom[i][0])*t0,az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*t0;
                 var bx=bottom[i][0]+(bottom[j][0]-bottom[i][0])*t1,bz=bottom[i][2]+(bottom[j][2]-bottom[i][2])*t1;
+                var isStreetDoor=streetDoorEligible&&streetFacade&&row===0&&col===Math.floor(cols*.5)&&y0<.1;
+                if(isStreetDoor){
+                  var centreX=(ax+bx)*.5,halfDoor=(bx-ax)*.31,doorBase=y0+.08,doorTop=Math.min(y0+3.15,Math.min(tops[i],tops[j])-.15);
+                  ax=centreX-halfDoor;bx=centreX+halfDoor;wy=doorBase;wh=doorTop-doorBase;
+                  az=bottom[i][2]+(bottom[j][2]-bottom[i][2])*((col+.5)/cols);
+                  bz=az;
+                }
+                var isRefinedDoor=building.refinedPair&&row===0&&col===0&&y0<.1&&footprintWidth>w*.6&&i===1;
+                var isBusinessDoor=building.businessTower&&row===0&&col===0&&y0<.1&&i===(building.side===1?3:1);
+                var isOfficeDoor=building.office&&officeStreetSide&&row===0&&col===1&&y0<.1;
+                if(isRefinedDoor||isBusinessDoor||isOfficeDoor){
+                  var doorCentreX=(ax+bx)*.5,doorCentreZ=(az+bz)*.5;
+                  ax=doorCentreX+(ax-doorCentreX)*.72;bx=doorCentreX+(bx-doorCentreX)*.72;
+                  az=doorCentreZ+(az-doorCentreZ)*.72;bz=doorCentreZ+(bz-doorCentreZ)*.72;
+                  wy=.08;wh=3.15;
+                }
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
-                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,curtainWall:curtainWall,
+                windows.push({points:[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]],row:row,col:col,style:windowStyle,curtainWall:curtainWall,door:isStreetDoor||isRefinedDoor||isBusinessDoor||isOfficeDoor,
                   glowStrength:curtainWall?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .02+windowRandom(lightSeed+8.7)*.18,
@@ -919,7 +936,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                     building.refinedPair?(building.variant===4?(y0>0&&(i===1&&row===1||i===0&&row===0&&col===0)):
                       (y0>0&&(i===1&&row===2||i===0&&row===1&&col===1))):
                     building.businessTower?(y0>0&&(i===(building.side===1?3:1)&&row===1||i===0&&row===2&&col===0)):
-                    building.final||windowRandom(lightSeed+12.4)>.74,
+                    !(isStreetDoor||isOfficeDoor)&&(building.final||windowRandom(lightSeed+12.4)>.74),
                   lightFlicker:false,lightOnset:-1});
               }
             }
