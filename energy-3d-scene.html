@@ -998,7 +998,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   var glass=points.map(function(p,index){
                     var xInset=index===0||index===3?insetX:-insetX;
                     var yInset=index<2?insetY:-insetY;
-                    return [p[0]+xInset,p[1]+yInset,p[2]-.2];
+                    return [p[0]+xInset,p[1]+yInset,wallZ];
                   });
                   return Object.assign({},pane,{points:points,glass:glass,
                     reveal:points.map(function(point,index){return [point,glass[index]];})});
@@ -1159,6 +1159,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var tops=footprint.map(p=>h+1+(p[0]/r)*crownRise);
           prism(footprint,0,tops,true);
           sharpBox(-r*.76,r*.76,0,h*.18,.12,-d-.12,true);
+          if(building.block===6&&building.side===1){
+            var entrance=faces.flatMap(face=>face.windows).find(pane=>pane.door&&Math.abs(pane.points[0][2]-z-.12)<.001);
+            if(entrance){
+              var jamb=entrance.points,lintel=jamb[2][1]+.18;
+              sharpBox(jamb[0][0]-x-.35,jamb[1][0]-x+.35,lintel,lintel+.14,1.35,.1,false);
+            }
+          }
           sharpBox(-r*.48,r*.48,h+1-crownRise*.48,h+1.8+crownRise*.48,-d*.25,-d*.75,false);
         }else if(building.variant===2){
           // Low industrial pavilion with a flat clerestory and rooftop ventilation.
@@ -1253,9 +1260,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             face.windows.forEach(function(pane){
               if(pane.glass||pane.door||pane.curtainWall||pane.lineGlazing)return;
               var centre=pane.points.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/pane.points.length),[0,0,0]);
-              var normalLength=Math.hypot(...face.normal)||1;
+
               pane.glass=pane.points.map(function(point){
-                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.82+face.normal[axis]/normalLength*.025);
+                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.82);
               });
               pane.reveal=pane.points.map(function(point,index){return [point,pane.glass[index]];});
             });
@@ -1866,7 +1873,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var roofHeight=building.roofHeight;
           var fade=(building.final?1:(.55+.45*(1-smoothstep((ahead-8)/62))))*Math.min(1,grow*6)*leave;
           building.faces.forEach(function(face){
-            if(!(face.twoSided||face.normal[0]*(cameraX-face.mid[0])+face.normal[1]*(cameraY-face.mid[1])+face.normal[2]*(cameraZ-face.mid[2])>0))return;
+            if(!(face.twoSided||(insideFactory&&building.final&&face.windows.length)||face.normal[0]*(cameraX-face.mid[0])+face.normal[1]*(cameraY-face.mid[1])+face.normal[2]*(cameraZ-face.mid[2])>0))return;
             var projected=projectedPolygon(face.points);
             if(!polygonOnScreen(projected,2)){
               renderStats.culledFaces++;
@@ -2005,7 +2012,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(path.length>1){
                 if(pane.curtainWall)curtainWallLines.push(path);
                 else windowFrames.push(path);
-                if(!pane.curtainWall&&pane.glass&&(detailMode!=="low"||building.final)&&projectedWindow(points).right-projectedWindow(points).left>5){
+                if(!pane.curtainWall&&pane.glass&&(detailMode!=="low"||building.final)&&(building.final||projectedWindow(points).right-projectedWindow(points).left>5)){
                   windowFrames.push(partialPath3D(closedPath(pane.glass),amount));
                   if(amount>.7&&(projectedWindow(points).right-projectedWindow(points).left>15||building.final))
                     windowFrames.push(pane.reveal[0],pane.reveal[1],pane.reveal[2],pane.reveal[3]);
