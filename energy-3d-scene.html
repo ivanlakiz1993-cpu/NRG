@@ -1159,13 +1159,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var tops=footprint.map(p=>h+1+(p[0]/r)*crownRise);
           prism(footprint,0,tops,true);
           sharpBox(-r*.76,r*.76,0,h*.18,.12,-d-.12,true);
-          if(building.block===6&&building.side===1){
-            var entrance=faces.flatMap(face=>face.windows).find(pane=>pane.door&&Math.abs(pane.points[0][2]-z-.12)<.001);
-            if(entrance){
-              var jamb=entrance.points,lintel=jamb[2][1]+.18;
-              sharpBox(jamb[0][0]-x-.35,jamb[1][0]-x+.35,lintel,lintel+.14,1.35,.1,false);
-            }
-          }
           sharpBox(-r*.48,r*.48,h+1-crownRise*.48,h+1.8+crownRise*.48,-d*.25,-d*.75,false);
         }else if(building.variant===2){
           // Low industrial pavilion with a flat clerestory and rooftop ventilation.
@@ -1204,6 +1197,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           // Mirrored three-volume office towers replace both faceted tank buildings.
           sharpBox(-w*.75,w*.7,0,h*.2,.2,-d,true);
           if(building.side===1){
+            // Mount the shop canopy on the street-facing side of the podium.
+            var door=faces[3].windows.find(pane=>pane.door);
+            if(door){
+              var jambs=door.points,wall=jambs[0][0]-x,soffit=jambs[2][1]+.25;
+              var front=Math.max(jambs[0][2],jambs[1][2])-z+.5;
+              var back=Math.min(jambs[0][2],jambs[1][2])-z-.5;
+              sharpBox(wall-2.1,wall+.02,soffit,soffit+.32,front,back,false);
+            }
             sharpBox(-w*.62,w*.08,h*.2,h*1.22,-d*.05,-d*.9,true);
             sharpBox(w*.08,w*.62,h*.2,h*.85,-d*.18,-d*.88,true);
           }else{
