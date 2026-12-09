@@ -952,7 +952,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
                 var isDoor=isStreetDoor||isRefinedDoor||isBusinessDoor||isOfficeDoor;
                 var panePoints=[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]];
-                windows.push({points:panePoints,row:row,col:col,style:windowStyle,frameStyle:frameStyle,frameInset:frameInset,
+                var pier=null;
+                if(streetDoorEligible&&streetFacade&&row===0&&col>0&&y0===0&&building.block%2===0){
+                  var gap=col/paneCols;
+                  var px=bottom[i][0]+(bottom[j][0]-bottom[i][0])*gap;
+                  var pz=bottom[i][2]+(bottom[j][2]-bottom[i][2])*gap;
+                  pier=[[px,.22,pz],[px,Math.min(floorSpan,3.3),pz]];
+                }
+                windows.push({pier:pier,points:panePoints,row:row,col:col,style:windowStyle,frameStyle:frameStyle,frameInset:frameInset,
                   revealInset:inset,lineGlazing:lineGlazing,curtainWall:curtainWall,door:isDoor,
                   glowStrength:curtainWall?.28:.55,
                   lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
@@ -1248,7 +1255,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var centre=pane.points.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/pane.points.length),[0,0,0]);
               var normalLength=Math.hypot(...face.normal)||1;
               pane.glass=pane.points.map(function(point){
-                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.82-face.normal[axis]/normalLength*.2);
+                return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.82+face.normal[axis]/normalLength*.025);
               });
               pane.reveal=pane.points.map(function(point,index){return [point,pane.glass[index]];});
             });
@@ -1993,6 +2000,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 }
                 return;
               }
+              if(pane.pier)windowFrames.push(partialPath3D(pane.pier,amount));
               var path=partialPath3D(closedPath(points),amount);
               if(path.length>1){
                 if(pane.curtainWall)curtainWallLines.push(path);
@@ -2005,7 +2013,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               }
             });
             strokePaths3D(windowFrames,'#070707',fade*(building.final?.42:contourTransition*.22),building.final?1.8:1.5);
-            strokePaths3D(windowFrames,gradient,fade*(building.final?.95:.92),building.final?.85:.65);
+            strokePaths3D(windowFrames,building.final?'#c8d6dd':gradient,fade*(building.final?.95:.92),building.final?1.25:.65);
             strokePaths3D(curtainWallLines,gradient,fade*.92,.65);
             ctx.restore();
         });
