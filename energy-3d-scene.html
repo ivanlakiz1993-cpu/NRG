@@ -1069,7 +1069,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           roundBox(-29,22,0,20,0,-100,2.8,true);
           vault(-28,21,20,9,-2,-98);
           roundBox(-42,-29,0,14,3,-18,3,true);
-          roundBox(22,33,0,36,-4,-24,2.4,true);
+          prism(roundedFootprint(22,33,-4,-24,2.4),0,36,true,true);
           roundBox(-7,8,20,33,-14,-29,3.4,true);
           for(var portalZ of [0,-100]){
             var reliefStart=faces.length;
@@ -1261,7 +1261,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           function rotate(p){return [84-p[2],p[1],-185+p[0]];}
           b.faces.forEach(function(face){
             face.windows.forEach(function(pane){
-              if(pane.glass||pane.door||pane.curtainWall||pane.lineGlazing)return;
+              if(pane.bands||pane.glass||pane.door||pane.curtainWall||pane.lineGlazing)return;
               var centre=pane.points.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/pane.points.length),[0,0,0]);
 
               pane.glass=pane.points.map(function(point){
@@ -1273,6 +1273,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var n=face.normal;face.normal=[-n[2],n[1],n[0]];
             face.windows.forEach(function(pane){
               pane.points=pane.points.map(rotate);
+              if(pane.bands)pane.bands=pane.bands.map(edge=>edge.map(rotate));
               if(pane.glass)pane.glass=pane.glass.map(rotate);
               if(pane.reveal)pane.reveal=pane.reveal.map(function(path){return path.map(rotate);});
             });
@@ -1917,7 +1918,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(brightness>0&&amount>.95){
                 var paneAlpha=brightness*smoothstep((amount-.95)/.05)*leave;
                 if(windowVisible(pane.points)){
-                  var lit={points:pane.glass||pane.points,outline:pane.points,reveal:pane.reveal||[],
+                  var lit={points:pane.glass||pane.points,outline:pane.bands?null:pane.points,reveal:pane.reveal||[],
                     face:face.points,color:pane.lightColor,alpha:paneAlpha,glowStrength:pane.glowStrength||.55};
                   if(building.final)factoryWindows.push(lit);
                   else litWindows.push(lit);
@@ -2041,6 +2042,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(detailMode!=="low")factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
         factoryWindows.forEach(function(pane){
           drawWindowLight(pane.points,pane.color,pane.alpha,false,pane.face,pane.glowStrength,true,false);
+          if(!pane.outline)return;
           strokePath3D(closedPath(pane.outline),'#050505',.96,compactViewport?3:3.4);
           strokePath3D(closedPath(pane.outline),'#d7e3e8',.9,compactViewport?1.25:1.5);
           strokePaths3D(pane.reveal,'#c8d6dd',.88,compactViewport?1:1.2);
