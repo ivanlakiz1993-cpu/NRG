@@ -69,7 +69,11 @@
     .loader.has-scene { background: rgba(0,0,0,.42); }
     .loader.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
     .loader-panel { display: grid; place-items: center; width: 100%; min-height: 100%; }
-    .loader-logo { display: block; width: min(299.8px, 72vw); height: auto; aspect-ratio: 299.8 / 142.051; object-fit: contain; }
+    .loader-logo { display: block; width: min(299.8px, 72vw); height: auto; aspect-ratio: 299.8 / 142.051; object-fit: contain; animation: nrg-loader-breath 2.6s ease-in-out 2.05s infinite; }
+    @keyframes nrg-loader-breath {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: .72; transform: scale(.985); }
+    }
     .loader[hidden] { display: none; }
     .scroll-hint {
       position: fixed; z-index: 3; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
@@ -94,7 +98,7 @@
       .flight { height: calc(100svh + 2140svh * var(--journey-span, 1)); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .loader, .scroll-hint { transition-duration: 0s; animation: none !important; }
+      .loader, .loader-logo, .scroll-hint { transition-duration: 0s; animation: none !important; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
@@ -244,7 +248,7 @@
           loader.classList.add("is-hidden");
           document.body.classList.remove("loading-start");
           window.dispatchEvent(new Event("scene-loader-finished"));
-        },700);
+        },2200);
       }
       function finishLoadingWhenReady(){
         if(!showLoaderAtStart||!sceneRendered||!documentLoaded||!mapAssetsReady||loaderFinishing)return;
