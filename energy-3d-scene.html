@@ -68,13 +68,8 @@
     body.loading-start .loader:not(.is-hidden) { opacity: 1; visibility: visible; pointer-events: auto; }
     .loader.has-scene { background: rgba(0,0,0,.42); }
     .loader.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    .loader-panel { width: min(320px, 100%); text-align: center; }
-    .loader-track { height: 3px; overflow: hidden; background: rgba(255,255,255,.2); }
-    .loader-progress {
-      width: 0; height: 100%; background: linear-gradient(90deg,#35b7ff,#8edbff);
-      transition: width .22s ease-out;
-    }
-    .loader-percent { display: block; margin-top: 10px; color: #c6d1da; font-variant-numeric: tabular-nums; }
+    .loader-panel { display: grid; place-items: center; width: 100%; min-height: 100%; }
+    .loader-logo { display: block; width: min(299.8px, 72vw); height: auto; aspect-ratio: 299.8 / 142.051; object-fit: contain; }
     .loader[hidden] { display: none; }
     .scroll-hint {
       position: fixed; z-index: 3; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
@@ -99,7 +94,7 @@
       .flight { height: calc(100svh + 2140svh * var(--journey-span, 1)); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .loader, .loader-progress, .scroll-hint { transition-duration: 0s; animation: none !important; }
+      .loader, .scroll-hint { transition-duration: 0s; animation: none !important; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
@@ -111,12 +106,9 @@
   </style>
 </head>
 <body>
-  <div class="loader" id="scene-loader" role="status" aria-live="polite">
+  <div class="loader" id="scene-loader" role="status" aria-label="Загрузка сайта" aria-live="polite">
     <div class="loader-panel">
-      <div class="loader-track" role="progressbar" aria-label="Загрузка энергосцены" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-        <div class="loader-progress" id="loader-progress"></div>
-      </div>
-      <span class="loader-percent" id="loader-percent">0%</span>
+      <img class="loader-logo" src="assets/nrg-logo-outline.svg" alt="NRG Group">
     </div>
   </div>
   <main class="flight" aria-label="Интерактивная 3D-сцена энергопередачи">
@@ -229,11 +221,8 @@
         document.documentElement.classList.add('hero-intro-playing');
       },{once:true});
       var loader=document.getElementById("scene-loader");
-      var loaderProgress=document.getElementById("loader-progress");
-      var loaderPercent=document.getElementById("loader-percent");
-      var loaderBar=loader.querySelector('[role="progressbar"]');
       var showLoaderAtStart=window.scrollY<=24;
-      var loadProgress=0,loadTarget=0,loaderProgressRaf=0,loaderHiddenScheduled=false;
+      var loaderHiddenScheduled=false;
       var sceneRendered=false,documentLoaded=document.readyState==="complete";
       var mapAssetsReady=false,loaderFinishing=!showLoaderAtStart;
       if(showLoaderAtStart)document.body.classList.add("loading-start");
@@ -241,8 +230,6 @@
       function skipInitialLoader(){
         if(!showLoaderAtStart)return;
         showLoaderAtStart=false;loaderFinishing=true;
-        if(loaderProgressRaf)cancelAnimationFrame(loaderProgressRaf);
-        loaderProgressRaf=0;
         document.body.classList.remove("loading-start");
         loader.classList.add("is-hidden");
         window.dispatchEvent(new Event("scene-loader-finished"));
@@ -250,42 +237,26 @@
       window.addEventListener("pageshow",function(){
         if(window.scrollY>24)skipInitialLoader();
       },{once:true});
-      function setLoadingProgress(value){
-        if(!showLoaderAtStart)return;
-        loadTarget=Math.max(loadTarget,Math.min(100,Math.round(value)));
-        if(!loaderProgressRaf)loaderProgressRaf=requestAnimationFrame(animateLoadingProgress);
-      }
-      function animateLoadingProgress(){
-        loaderProgressRaf=0;
-        var difference=loadTarget-loadProgress;
-        if(difference>0){
-          loadProgress=Math.min(loadTarget,loadProgress+Math.max(.45,Math.min(2.5,difference*.08)));
-          var displayed=Math.floor(loadProgress);
-          loaderProgress.style.width=displayed+"%";
-          loaderPercent.textContent=displayed+"%";
-          loaderBar.setAttribute("aria-valuenow",displayed);
-        }
-        if(loadProgress<loadTarget)loaderProgressRaf=requestAnimationFrame(animateLoadingProgress);
-        else if(loaderFinishing&&loadProgress===100&&!loaderHiddenScheduled){
-          loaderHiddenScheduled=true;
-          setTimeout(function(){
-            loader.classList.add("is-hidden");
-            document.body.classList.remove("loading-start");
-            window.dispatchEvent(new Event("scene-loader-finished"));
-          },320);
-        }
+      function finishLoadingAnimation(){
+        if(!showLoaderAtStart||loaderHiddenScheduled)return;
+        loaderHiddenScheduled=true;
+        setTimeout(function(){
+          loader.classList.add("is-hidden");
+          document.body.classList.remove("loading-start");
+          window.dispatchEvent(new Event("scene-loader-finished"));
+        },700);
       }
       function finishLoadingWhenReady(){
         if(!showLoaderAtStart||!sceneRendered||!documentLoaded||!mapAssetsReady||loaderFinishing)return;
         loaderFinishing=true;
-        setLoadingProgress(100);
+        finishLoadingAnimation();
       }
       window.addEventListener("load",function(){
         documentLoaded=true;
-        if(showLoaderAtStart){setLoadingProgress(72);finishLoadingWhenReady();}
+        finishLoadingWhenReady();
       },{once:true});
       setTimeout(function(){
-      setLoadingProgress(8);
+
       (function () {
       "use strict";
 
@@ -547,7 +518,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         render(performance.now()/1000);
         if(!sceneRendered){
           sceneRendered=true;loader.classList.add("has-scene");
-          setLoadingProgress(56);finishLoadingWhenReady();
+          finishLoadingWhenReady();
         }
       }
 
@@ -2660,10 +2631,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           request.onerror=function(){resolve(false);};request.send();
         })
       ]).then(function(){prepareMapContours();return loadMapRegions();}).then(function(){
-        mapAssetsReady=true;setLoadingProgress(88);update();finishLoadingWhenReady();
+        mapAssetsReady=true;update();finishLoadingWhenReady();
       },function(error){
         console.error("Не удалось подготовить ресурсы карты энергосцены.",error);
-        mapAssetsReady=true;setLoadingProgress(88);update();finishLoadingWhenReady();
+        mapAssetsReady=true;update();finishLoadingWhenReady();
       });
       function prepareMapContours(){
         if(!mapDocument)return;
