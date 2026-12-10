@@ -1,6 +1,7 @@
 <svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="299.8" height="142.051" viewBox="0 0 299.8 142.051" fill="none" xmlns="http://www.w3.org/2000/svg">
 <style>
   .logo-path {
+    --nrg-draw-duration: 1.885s;
     fill: transparent;
     stroke: #ffffff;
     stroke-linecap: round;
@@ -8,8 +9,8 @@
     stroke-dashoffset: 1;
     opacity: 0;
     animation:
-      nrg-draw 1.45s cubic-bezier(.645,.045,.355,1) var(--nrg-delay, 0s) forwards,
-      nrg-fill .36s cubic-bezier(.25,.46,.45,.94) calc(var(--nrg-delay, 0s) + 1.45s) forwards;
+      nrg-draw var(--nrg-draw-duration) cubic-bezier(.645,.045,.355,1) var(--nrg-delay, 0s) forwards,
+      nrg-fill .36s cubic-bezier(.25,.46,.45,.94) calc(var(--nrg-delay, 0s) + var(--nrg-draw-duration)) forwards;
   }
   .logo-path:nth-of-type(1) { --nrg-delay: 0s; }
   .logo-path:nth-of-type(2) { --nrg-delay: .12s; }
