@@ -13,7 +13,7 @@
     html { scrollbar-color: #777777 #000000; }
     body { overflow-x: hidden; }
     .hero { position: absolute; z-index: 2; inset: 0 0 auto; height: 100svh; overflow: hidden; color: #fff; }
-    .hero-topbar { position: absolute; z-index: 2; top: 3%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; width: 320px; height: 65px; padding: 15px; border: 1px solid #2a2a2a; border-radius: 15px; background: rgba(18,18,18,.2); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px rgba(255,255,255,.06), inset 0 -1px rgba(255,255,255,.025); }
+    .hero-topbar { position: fixed; z-index: 3; top: 3svh; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; width: 320px; height: 65px; padding: 15px; border: 1px solid #2a2a2a; border-radius: 15px; background: rgba(18,18,18,.2); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); box-shadow: inset 0 1px rgba(255,255,255,.06), inset 0 -1px rgba(255,255,255,.025); }
     .hero-logo-link { display: block; flex: 0 0 100px; height: 33px; }
     .hero-logo { display: block; }
     .hero-menu { position: relative; display: grid; place-items: center; width: 16px; height: 16px; flex: 0 0 16px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -47,7 +47,7 @@
     @keyframes hero-line-enter { from { opacity: 0; transform: translateY(105%); } to { opacity: 1; transform: translateY(0); } }
     @keyframes hero-content-enter { from { opacity: 0; transform: translateY(32px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: translateY(0); clip-path: inset(0 0 0 0); } }
     @media (max-width: 1500px) { .hero-content { right: 5.2%; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 5vw; } .hero-aside { padding-top: 6vw; } .hero-description { font-size: 16px; } .hero-contacts a { font-size: 18px; } }
-    @media (max-width: 700px) { .hero { display: none; } }
+    @media (max-width: 700px) { .hero, .hero-topbar { display: none; } }
     .flight { position: relative; height: calc(100svh + 2500svh * var(--journey-span, 1)); }
     .screen {
       position: sticky; top: 0; width: 100%; height: 100svh; min-height: 0;
@@ -97,19 +97,19 @@
       <img class="preloader-logo" src="assets/nrg-logo-outline.svg" alt="NRG Group">
     </div>
   </div>
-  <main class="flight" aria-label="Интерактивная 3D-сцена энергопередачи">
+  <main class="flight" id="top" aria-label="Интерактивная 3D-сцена энергопередачи">
     <div class="screen">
       <canvas id="scene" aria-label="Три электрических потока поднимаются над плотиной и плавно прорисовывают границы регионов на карте России"></canvas>
     </div>
-  <section class="hero" aria-labelledby="hero-title">
     <header class="hero-topbar">
-      <a class="hero-logo-link" href="#hero-title" aria-label="NRG Group — на главную"><img class="hero-logo" src="assets/nrg-logo.svg" alt="NRG Group"></a>
+      <a class="hero-logo-link" href="#top" aria-label="NRG Group — на главную"><img class="hero-logo" src="assets/nrg-logo.svg" alt="NRG Group"></a>
       <button class="hero-menu" id="hero-menu-toggle" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="hero-menu-panel"><span class="hero-menu-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span><img class="hero-menu-close" src="assets/menu-close.svg" alt="" aria-hidden="true"></button>
       <nav class="hero-menu-panel" id="hero-menu-panel" aria-label="Меню сайта" aria-hidden="true" inert>
         <div class="hero-menu-links"><span>Наши услуги</span><span>Преимущества</span><span>Вопросы и ответы</span><span>Регионы</span></div>
         <div class="hero-menu-contacts"><a href="tel:88002341064">8(800)-234-10-64</a><a href="mailto:info@sc.energy">info@sc.energy</a></div>
       </nav>
     </header>
+  <section class="hero" aria-labelledby="hero-title">
     <div class="hero-content">
       <h1 class="hero-title" id="hero-title">NRG Group <em>Независимый</em> поставщик электрической энергии для бизнеса</h1>
       <div class="hero-aside">
