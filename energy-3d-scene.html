@@ -75,30 +75,12 @@
       50% { opacity: .72; transform: scale(.985); }
     }
     .loader[hidden] { display: none; }
-    .scroll-hint {
-      position: fixed; z-index: 3; left: 50%; bottom: max(22px, env(safe-area-inset-bottom));
-      display: grid; gap: 0; justify-items: center; width: 36px; height: 36px;
-      opacity: 0; visibility: hidden; pointer-events: none;
-      transform: translate(-50%, 0); transition: opacity .35s ease, visibility .35s ease;
-      filter: drop-shadow(0 0 5px rgba(75,180,255,.55));
-    }
-    .scroll-hint span {
-      width: 13px; height: 13px; margin-top: -5px;
-      border-right: 2px solid rgba(235,246,255,.8);
-      border-bottom: 2px solid rgba(235,246,255,.8);
-      transform: rotate(45deg);
-    }
-    body.scene-ready:not(.scene-scrolled) .scroll-hint { opacity: .8; visibility: visible; animation: scroll-hint-bob 1.5s ease-in-out infinite; }
-    @keyframes scroll-hint-bob {
-      0%, 100% { translate: 0 0; }
-      50% { translate: 0 6px; }
-    }
     @media (max-width: 700px) {
       .screen { min-height: 0; }
       .flight { height: calc(100svh + 2140svh * var(--journey-span, 1)); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .loader, .preloader-logo, .scroll-hint { transition-duration: 0s; animation: none !important; }
+      .loader, .preloader-logo { transition-duration: 0s; animation: none !important; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
@@ -137,7 +119,6 @@
   </section>
     </div>
   </main>
-  <div class="scroll-hint" aria-hidden="true"><span></span><span></span></div>
   <script>
     (function () {
       var heroTopbar=document.querySelector('.hero-topbar');
@@ -2901,7 +2882,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         sceneManuallyScrolled=!showLoaderAtStart||scrollY>24;
         introScrollDistance=showLoaderAtStart&&scrollY<=24?innerHeight*.45:0;
         if(reduceMotion){
-          introProgress=1;document.body.classList.add("scene-ready");
+          introProgress=1;
         }
         update();
       }
@@ -2914,9 +2895,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           introProgress=Math.min(1,(timestamp-introStartTime)/introDuration);
           sceneTime+=elapsed/1000;
           updateSceneTarget();
-          if(introProgress===1){
-            document.body.classList.add("scene-ready");
-          }
         }
         var beforeScroll=scrollProgress;
         scrollProgress+=(target-scrollProgress)*(reduceMotion?1:1-Math.pow(.86,elapsed/(1000/60)));
@@ -2968,10 +2946,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(introStartTime>0&&introProgress<1&&Math.abs(scrollY-introStartScrollY)>2){
           introBaseOffset+=introScrollDistance*introProgress;
           introScrollDistance=0;introProgress=1;sceneManuallyScrolled=true;
-          document.body.classList.add("scene-ready");
         }else if(scrollY>24)sceneManuallyScrolled=true;
         updateSceneTarget();
-        document.body.classList.toggle("scene-scrolled",sceneManuallyScrolled);
         if(!document.hidden&&!raf)raf=requestAnimationFrame(tick);
       }
       function visibilityChanged(){
@@ -2984,7 +2960,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       document.addEventListener("visibilitychange",visibilityChanged);addEventListener("scroll",update,{passive:true});addEventListener("resize",scheduleResize);if(window.visualViewport)window.visualViewport.addEventListener("resize",scheduleResize);resize();
       if(!showLoaderAtStart){
         introProgress=1;introStartTime=performance.now();introStartScrollY=scrollY;
-        introScrollDistance=0;sceneManuallyScrolled=true;document.body.classList.add("scene-ready");
+        introScrollDistance=0;sceneManuallyScrolled=true;
       }
       update();
       })();
