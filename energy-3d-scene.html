@@ -63,12 +63,12 @@
       padding: 24px; color: #f1f5f8; background: #000;
       font: 500 14px/1.5 system-ui, sans-serif;
       opacity: 0; visibility: hidden; pointer-events: none;
-      transition: background-color .45s ease, opacity 1s ease, visibility 1s ease;
+      transition: background-color .45s ease, opacity 1.6s cubic-bezier(.22,1,.36,1), visibility 1.6s cubic-bezier(.22,1,.36,1);
     }
     body.loading-start .loader:not(.is-hidden) { opacity: 1; visibility: visible; pointer-events: auto; }
-    .loader.has-scene { background: rgba(0,0,0,.42); }
     .loader.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    .loader-panel { display: grid; place-items: center; width: 100%; min-height: 100%; }
+    .loader-panel { display: grid; place-items: center; width: 100%; min-height: 100%; transition: opacity 1.6s cubic-bezier(.22,1,.36,1); }
+    .loader.logo-fading .loader-panel { opacity: 0; }
     .preloader-logo { display: block; max-width: 100%; height: auto; translate: -.1px .03px; animation: nrg-loader-breath 2.6s ease-in-out 2.05s infinite; }
     @keyframes nrg-loader-breath {
       0%, 100% { opacity: 1; transform: scale(1); }
@@ -80,7 +80,7 @@
       .flight { height: calc(100svh + 2140svh * var(--journey-span, 1)); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .loader, .preloader-logo { transition-duration: 0s; animation: none !important; }
+      .loader, .loader-panel, .preloader-logo { transition-duration: 0s; animation: none !important; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
@@ -208,6 +208,11 @@
       var loader=document.getElementById("scene-loader");
       var showLoaderAtStart=window.scrollY<=24;
       var loaderHiddenScheduled=false;
+      var loaderStartedAt=Date.now();
+      var reducedLoaderMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var loaderIntroDuration=reducedLoaderMotion?0:3400;
+      var loaderFadeDuration=reducedLoaderMotion?0:1600;
+      var loaderIntroTimer=null,loaderFadeTimer=null;
       var sceneRendered=false,documentLoaded=document.readyState==="complete";
       var mapAssetsReady=false,loaderFinishing=!showLoaderAtStart;
       if(showLoaderAtStart)document.body.classList.add("loading-start");
@@ -215,6 +220,7 @@
       function skipInitialLoader(){
         if(!showLoaderAtStart)return;
         showLoaderAtStart=false;loaderFinishing=true;
+        clearTimeout(loaderIntroTimer);clearTimeout(loaderFadeTimer);
         document.body.classList.remove("loading-start");
         loader.classList.add("is-hidden");
         window.dispatchEvent(new Event("scene-loader-finished"));
@@ -225,11 +231,15 @@
       function finishLoadingAnimation(){
         if(!showLoaderAtStart||loaderHiddenScheduled)return;
         loaderHiddenScheduled=true;
-        setTimeout(function(){
-          loader.classList.add("is-hidden");
-          document.body.classList.remove("loading-start");
-          window.dispatchEvent(new Event("scene-loader-finished"));
-        },2635);
+        loaderIntroTimer=setTimeout(function(){
+          if(!showLoaderAtStart)return;
+          loader.classList.add("logo-fading");
+          loaderFadeTimer=setTimeout(function(){
+            loader.classList.add("is-hidden");
+            document.body.classList.remove("loading-start");
+            window.dispatchEvent(new Event("scene-loader-finished"));
+          },loaderFadeDuration);
+        },Math.max(0,loaderIntroDuration-(Date.now()-loaderStartedAt)));
       }
       function finishLoadingWhenReady(){
         if(!showLoaderAtStart||!sceneRendered||!documentLoaded||!mapAssetsReady||loaderFinishing)return;
