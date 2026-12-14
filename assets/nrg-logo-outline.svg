@@ -4,6 +4,7 @@
     --nrg-draw-duration: 1.885s;
     fill: transparent;
     stroke: #ffffff;
+    shape-rendering: geometricPrecision;
     stroke-linecap: round;
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
