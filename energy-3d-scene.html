@@ -2394,24 +2394,20 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var wireColors=[[0,117,190],[40,53,130],[118,183,42]];
       var mapCableGradients=new Map();
       function mapCableFadeAlpha(y,fadeRange){
-        if(!fadeRange||y>=fadeRange.endY)return 1;
-        if(y<=fadeRange.startY)return 0;
-        return smoothstep((y-fadeRange.startY)/(fadeRange.endY-fadeRange.startY));
+        if(!fadeRange||y<=fadeRange.startY)return 1;
+        return 1-smoothstep((y-fadeRange.startY)/(fadeRange.endY-fadeRange.startY));
       }
-      function drawInnerCurrent(ribbons,time,screenSpace,fadeRange){
-        var reveal=smoothstep(scrollProgress/.025);
+      function drawInnerCurrent(ribbons,time,screenSpace,fadeRange,lineOpacity){
+        var reveal=smoothstep(scrollProgress/.025)*(lineOpacity===undefined?1:lineOpacity);
         if(reveal<=0)return;
         var stroke=screenSpace?strokeScreenPath:strokePath3D;
         function fadeStyle(color){
-          if(!fadeRange||!screenSpace)return color;
+          if(!fadeRange)return color;
           var key=[color,fadeRange.startY,fadeRange.endY,width,height].join("|"),gradient=mapCableGradients.get(key);
           if(gradient)return gradient;
           gradient=ctx.createLinearGradient(0,fadeRange.startY,0,fadeRange.endY);
-          gradient.addColorStop(0,color.replace(/^rgb\((.*)\)$/,"rgba($1,0)"));
-          gradient.addColorStop(.2,color.replace(/^rgb\((.*)\)$/,"rgba($1,.1)"));
-          gradient.addColorStop(.5,color.replace(/^rgb\((.*)\)$/,"rgba($1,.5)"));
-          gradient.addColorStop(.8,color.replace(/^rgb\((.*)\)$/,"rgba($1,.9)"));
-          gradient.addColorStop(1,color);
+          gradient.addColorStop(0,color);gradient.addColorStop(.35,color);
+          gradient.addColorStop(1,color.replace(/^rgb\((.*)\)$/,"rgba($1,0)"));
           if(mapCableGradients.size>48)mapCableGradients.clear();
           mapCableGradients.set(key,gradient);return gradient;
         }
@@ -2519,7 +2515,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 projectedHead.visible=false;
             }
             if(projectedHead.visible){
-              ctx.globalAlpha=reveal*data.pulses[pulseIndex].fade*(screenSpace?mapCableFadeAlpha(projectedHead.y,fadeRange):1);ctx.fillStyle='#fff';ctx.beginPath();
+              ctx.globalAlpha=reveal*data.pulses[pulseIndex].fade*(fadeRange?mapCableFadeAlpha(projectedHead.y,fadeRange):1);ctx.fillStyle='#fff';ctx.beginPath();
               ctx.arc(projectedHead.x,projectedHead.y,Math.max(1.2,2*data.weight),0,Math.PI*2);ctx.fill();
             }
           }
@@ -2727,10 +2723,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var w=Math.min(width*.98,height*.96*1177/731.722),h=w*731.722/1177;
         return {x:(width-w)*.5,y:(height-h)*.5,w:w,h:h,scale:w/1177};
       }
-      function mapCableTargets(layout){
-        var fade=mapCableFadeRange(layout),centre=layout.x+layout.w*.5,spacing=layout.w*.025;
-        return [0,1,2].map(function(lane){return [centre+(lane-1)*spacing,fade.startY];});
-      }
       function mapCableFadeRange(layout){
         return {startY:layout.y+layout.h,endY:height};
       }
@@ -2780,27 +2772,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.moveTo(points[0][0],points[0][1]);
         for(var index=1;index<points.length;index++)ctx.lineTo(points[index][0],points[index][1]);
         ctx.stroke();ctx.restore();
-      }
-      function mapCablePoint(lane,t,layout,entries){
-        var entry=(entries||mapCableTargets(layout))[lane];
-        return [entry[0],height*1.12+(entry[1]-height*1.12)*t];
-      }
-      function mapCables(ribbons,state,layout){
-        if(state.absorb>=1)return [[],[],[]];
-        var entries=mapCableTargets(layout);
-        // Ease the conductors into alignment with the map edge.
-        var alignment=smoothstep(state.handoff/.8);
-        return ribbons.map(function(line,lane){
-          var visible=[];
-          for(var point of line){var p=projectInto(...point,{});if(p.visible)visible.push([p.x,p.y]);}
-          var count=Math.max(2,visible.length),out=[];
-          for(var index=0;index<count;index++){
-            var t=index/(count-1),destination=mapCablePoint(lane,state.absorb+(1-state.absorb)*t,layout,entries);
-            var origin=visible[index]||destination;
-            out.push(origin.map((v,axis)=>v+(destination[axis]-v)*alignment));
-          }
-          return out;
-        });
       }
       function drawMapContours(state,layout){
         if(!mapLoaded||state.power<=0)return;
@@ -2886,8 +2857,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           ctx.save();ctx.globalAlpha=finale.darkness;ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);ctx.restore();
         }
         var layout=mapLayout();
-        if(finale.handoff>0){
-          drawInnerCurrent(mapCables(ribbons,finale,layout),time,true,mapCableFadeRange(layout));
+        var lineFadeStart=mapRiseEnd-36,lineFadeEnd=mapRiseEnd+6;
+        if(journeyIndex>=lineFadeStart){
+          var lineOpacity=1-smoothstep((journeyIndex-lineFadeStart)/(lineFadeEnd-lineFadeStart));
+          drawInnerCurrent(ribbons,time,false,mapCableFadeRange(layout),lineOpacity);
         }else{
           drawInnerCurrent(ribbons,time);drawCrossingSparks(ribbons,time);
         }
