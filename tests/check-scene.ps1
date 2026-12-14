@@ -208,7 +208,7 @@ $checks = @'
           if(Math.max(handoffPixels[handoffPixel],handoffPixels[handoffPixel+1],handoffPixels[handoffPixel+2])>18)visibleHandoffPixels++;
         var handoffGeometry=mapCables(lanes.map(l=>buildRibbon(currentRouteIndex,l)),mapFinaleState(currentRouteIndex),handoffLayout);
         var handoffPoints=handoffGeometry.flat().filter(p=>p[1]>=handoffFade.startY&&p[1]<=handoffFade.endY);
-        check(visibleHandoffPixels>0,'Conductors remain visible while fading beneath the map ('+handoffPoints.length+' vertices in fade band)');
+        check(visibleHandoffPixels>0,'Conductors remain visible while fading into darkness near the map ('+handoffPoints.length+' vertices in fade band)');
         check(typeof maskMapLand==='undefined','Cable handoff is not cut off by a map silhouette mask');
         check(at(routeEnd)[0]>at(mapRiseEnd)[0]&&at(routeEnd)[1]===at(mapRiseEnd)[1],'Cables advance in depth on a level route after climbing');
         check(mapFinaleState(mapEntryIndex-1).power===0,'Map stays off until the conductors pass underneath');
@@ -243,11 +243,11 @@ $checks = @'
         check([0,.25,.5,.75,1].every(t=>{var points=[0,1,2].map(l=>mapCablePoint(l,t,layout));return points[2][0]-points[0][0]<=layout.w*.051&&points.every((p,l)=>Math.abs(p[0]-entries[l][0])<.001); }),'Cable bundle keeps a narrow, constant spread beneath the map');
         var fadeRange=mapCableFadeRange(layout);
         var targetY=fadeRange.startY;
-        check(entries.every(p=>p[1]===targetY&&p[1]>=layout.y+layout.h&&p[1]<height),'Cable endpoints meet the map edge before fading beneath it');
-        if(compactViewport)check(fadeRange.endY===height,'Compact cable fade reaches the bottom edge of the viewport');
-        check(mapCableFadeAlpha(fadeRange.startY,fadeRange)===1&&Math.abs(mapCableFadeAlpha((fadeRange.startY+fadeRange.endY)*.5,fadeRange)-.5)<.001&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0,'Cable lines fade smoothly into darkness beneath the map');
+        check(entries.every(p=>p[1]===targetY&&p[1]>=layout.y+layout.h&&p[1]<height),'Cable endpoints meet the map edge before fading out');
+        check(fadeRange.endY===height,'Cable fade spans the available space to the viewport edge');
+        check(mapCableFadeAlpha(fadeRange.startY,fadeRange)===0&&Math.abs(mapCableFadeAlpha((fadeRange.startY+fadeRange.endY)*.5,fadeRange)-.5)<.001&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===1,'Cable lines fade smoothly into darkness as they approach the map');
         var fadePathSamples=Array.from({length:101},(_,index)=>mapCablePoint(1,index/100,layout));
-        check(mapCableFadeAlpha(entries[0][1],fadeRange)===1&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===0&&fadePathSamples.some(p=>p[1]>fadeRange.startY&&p[1]<fadeRange.endY),'Conductors pass through the fade band beneath the map');
+        check(mapCableFadeAlpha(entries[0][1],fadeRange)===0&&mapCableFadeAlpha(fadeRange.endY,fadeRange)===1&&fadePathSamples.some(p=>p[1]>fadeRange.startY&&p[1]<fadeRange.endY),'Conductors pass through the fade band before reaching the map');
         check(typeof drawMapIndicators==='undefined','Final map has no separate cable indicator lamps');
         mapBurnProgress=0;mapBurnLastTime=1000;advanceMapBurn(journeyEnd,1100);
         check(mapBurnProgress>0&&mapBurnProgress<.06,'Fast scrolling cannot instantly reveal the map');
@@ -256,7 +256,7 @@ $checks = @'
         function simulateBurn(fps,seconds=1){mapBurnProgress=0;mapBurnLastTime=1;for(var frame=1;frame<=fps*seconds;frame++)advanceMapBurn(mapEntryIndex+1,1+frame*1000/fps);return mapBurnProgress;}
         var burn30=simulateBurn(30),burn120=simulateBurn(120);
         check(Math.abs(burn30-.5)<.002&&Math.abs(burn30-burn120)<.002,'Parallel reveal completes in two seconds without additional scrolling');
-        simulateBurn(60,.4);check(mapFinaleState(mapEntryIndex+1).absorb===1,'Cable bundle fades beneath the map within 0.4 seconds');
+        simulateBurn(60,.4);check(mapFinaleState(mapEntryIndex+1).absorb===1,'Cable bundle is absorbed during the map reveal');
         var counts=[];
         for(var progress of [.04,.3,.65,1]){
           scrollProgress=sceneProgressAt(routeEnd+400*progress);mapBurnProgress=progress;mapBurnLastTime=performance.now();draw();

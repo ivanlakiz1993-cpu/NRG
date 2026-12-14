@@ -2394,8 +2394,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var wireColors=[[0,117,190],[40,53,130],[118,183,42]];
       var mapCableGradients=new Map();
       function mapCableFadeAlpha(y,fadeRange){
-        if(!fadeRange||y<=fadeRange.startY)return 1;
-        return 1-smoothstep((y-fadeRange.startY)/(fadeRange.endY-fadeRange.startY));
+        if(!fadeRange||y>=fadeRange.endY)return 1;
+        if(y<=fadeRange.startY)return 0;
+        return smoothstep((y-fadeRange.startY)/(fadeRange.endY-fadeRange.startY));
       }
       function drawInnerCurrent(ribbons,time,screenSpace,fadeRange){
         var reveal=smoothstep(scrollProgress/.025);
@@ -2406,7 +2407,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var key=[color,fadeRange.startY,fadeRange.endY,width,height].join("|"),gradient=mapCableGradients.get(key);
           if(gradient)return gradient;
           gradient=ctx.createLinearGradient(0,fadeRange.startY,0,fadeRange.endY);
-          gradient.addColorStop(0,color);gradient.addColorStop(.35,color);gradient.addColorStop(1,"rgba(0,0,0,0)");
+          gradient.addColorStop(0,color.replace(/^rgb\((.*)\)$/,"rgba($1,0)"));
+          gradient.addColorStop(.2,color.replace(/^rgb\((.*)\)$/,"rgba($1,.1)"));
+          gradient.addColorStop(.5,color.replace(/^rgb\((.*)\)$/,"rgba($1,.5)"));
+          gradient.addColorStop(.8,color.replace(/^rgb\((.*)\)$/,"rgba($1,.9)"));
+          gradient.addColorStop(1,color);
           if(mapCableGradients.size>48)mapCableGradients.clear();
           mapCableGradients.set(key,gradient);return gradient;
         }
@@ -2727,8 +2732,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         return [0,1,2].map(function(lane){return [centre+(lane-1)*spacing,fade.startY];});
       }
       function mapCableFadeRange(layout){
-        var bottom=layout.y+layout.h,gap=height-bottom;
-        return {startY:bottom,endY:compactViewport?height:bottom+Math.min(layout.h*.2,Math.max(1,gap-6))};
+        return {startY:layout.y+layout.h,endY:height};
       }
       function mapRaster(source,color,layout){
         var layer=document.createElement('canvas'),scale=dpr;
@@ -2784,7 +2788,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function mapCables(ribbons,state,layout){
         if(state.absorb>=1)return [[],[],[]];
         var entries=mapCableTargets(layout);
-        // Settle the conductors beneath the map before their gradient fade begins.
+        // Ease the conductors into alignment with the map edge.
         var alignment=smoothstep(state.handoff/.8);
         return ribbons.map(function(line,lane){
           var visible=[];
