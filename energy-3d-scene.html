@@ -298,13 +298,7 @@
         var data=geometryData(points);
         return data.closed||(data.closed=points.concat([points[0]]));
       }
-      function panePaths(points){
-        var data=geometryData(points);
-        if(!data.sill){
-          data.sill=[points[0],points[1]];
-        }
-        return data;
-      }
+
       function prepareView(){
         var key=[width,height,dpr,cameraX,cameraY,cameraZ,...cameraForward].join();
         if(key===viewKey)return;
@@ -814,7 +808,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         return color[0]*.2126+color[1]*.7152+color[2]*.0722<12;
       }
       var streetscape=[],streetscapeRenderStats={culledBuildings:0,culledFaces:0,queuedFaces:0};
-      var windowLightColors=[[255,228,158],[255,246,224],[212,163,89],[168,209,255]];
       function windowRandom(value){var n=Math.sin(value*127.1+78.233)*43758.5453;return n-Math.floor(n)}
       function routeCenter(z){
         var nearest=route[0];
@@ -917,7 +910,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   wy=.08;wh=3.15;
                 }
                 var lightSeed=building.seed*31+i*17+row*7.3+col*1.9;
-                var shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
                 var isDoor=isStreetDoor||isRefinedDoor||isBusinessDoor||isOfficeDoor;
                 var panePoints=[[ax,wy,az],[bx,wy,bz],[bx,wy+wh,bz],[ax,wy+wh,az]];
                 var pier=null;
@@ -935,8 +927,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 }
                 windows.push({bands:frameless?[[panePoints[0],panePoints[1]],[panePoints[3],panePoints[2]]]:null,pier:pier,points:panePoints,row:row,col:col,style:windowStyle,frameStyle:frameStyle,frameInset:frameInset,
                   revealInset:inset,lineGlazing:lineGlazing,curtainWall:curtainWall,door:isDoor,
-                  glowStrength:curtainWall?.28:.55,
-                  lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
+                  lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:towerLight??(building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .02+windowRandom(lightSeed+8.7)*.18),
                   lightFade:towerLight===null?undefined:.36,
                   lightOn:building.variant===1?towerLight!==null:
@@ -959,10 +950,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(zoneWidth<5)return;
                 var paneInset=zoneWidth*.075,wx0=zone[0]+paneInset,wx1=zone[1]-paneInset;
                 var wy=facadeRow?14.2:9.05,wh=2.75;
-                var lightSeed=building.seed*31+facadeRow*7.3+zoneIndex*1.9,shade=windowRandom(lightSeed),choice=shade<.42?0:shade<.72?1:shade<.9?2:3;
+                var lightSeed=building.seed*31+facadeRow*7.3+zoneIndex*1.9;
                 var panePoints=[[wx0,wy,wallZ],[wx1,wy,wallZ],[wx1,wy+wh,wallZ],[wx0,wy+wh,wallZ]];
                 windows.push({points:panePoints,row:facadeRow,col:zoneIndex,style:2,
-                  lightColor:windowLightColors[choice],lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
+                  lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:.05+windowRandom(lightSeed+8.7)*.35,lightOn:true,lightFlicker:false,lightOnset:-1});
               });
               var sections=[[leftX,-portalHalf,y0,Math.max(...tops)],[portalHalf,rightX,y0,Math.max(...tops)],[-portalHalf,portalHalf,portalHeight,Math.max(...tops)]];
@@ -976,8 +967,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                     var yInset=index<2?insetY:-insetY;
                     return [p[0]+xInset,p[1]+yInset,wallZ];
                   });
-                  return Object.assign({},pane,{points:points,glass:glass,
-                    reveal:points.map(function(point,index){return [point,glass[index]];})});
+                  return Object.assign({},pane,{points:points,glass:glass});
                 });
                 face([[section[0],section[2],wallZ],[section[1],section[2],wallZ],[section[1],section[3],wallZ],[section[0],section[3],wallZ]],sectionWindows);
                 faces[faces.length-1].twoSided=true;
@@ -1214,10 +1204,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var p=pane.points,centre=p.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/p.length),[0,0,0]);
             var inset=pane.frameInset*(width<700?.78:1);
             pane.glass=p.map(point=>point.map((value,axis)=>centre[axis]+(value-centre[axis])*(axis===1?1-inset:1-inset*.8)));
-            pane.reveal=[
-              [p[0],pane.glass[0]],[p[1],pane.glass[1]],
-              [p[2],pane.glass[2]],[p[3],pane.glass[3]]
-            ];
+
           });
         });
         var litPanes=faces.flatMap(face=>face.windows).filter(pane=>pane.lightOn);
@@ -1241,7 +1228,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               pane.glass=pane.points.map(function(point){
                 return point.map((value,axis)=>centre[axis]+(value-centre[axis])*.82);
               });
-              pane.reveal=pane.points.map(function(point,index){return [point,pane.glass[index]];});
             });
             face.points=face.points.map(rotate);face.mid=rotate(face.mid);
             var n=face.normal;face.normal=[-n[2],n[1],n[0]];
@@ -1249,13 +1235,25 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               pane.points=pane.points.map(rotate);
               if(pane.bands)pane.bands=pane.bands.map(edge=>edge.map(rotate));
               if(pane.glass)pane.glass=pane.glass.map(rotate);
-              if(pane.reveal)pane.reveal=pane.reveal.map(function(path){return path.map(rotate);});
             });
           });
         }
         var vertices=b.faces.flatMap(f=>f.points);
         b.roofHeight=Math.max(...vertices.map(p=>p[1]));
         b.faces.forEach(function(face){
+          // Offset after rotation along each bay's outward normal.
+          if(face.windows.length){
+            var length=Math.hypot(...face.normal)||1;
+            face.unitNormal=face.normal.map(n=>n/length);
+            face.windows.forEach(function(pane){
+              if(!pane.glass)return;
+              var depth=b.final?.38:Math.min(.23,(pane.points[3][1]-pane.points[0][1])*.105);
+              pane.glass.forEach(function(p){
+                for(var axis=0;axis<3;axis++)p[axis]-=face.unitNormal[axis]*depth;
+              });
+              pane.reveal=pane.points.map((p,i)=>[p,pane.glass[i]]);
+            });
+          }
           face.edgePaths=[];
           for(var edge=0;edge<face.points.length;edge++){
             var a=face.points[edge],c=face.points[(edge+1)%face.points.length];
@@ -1757,7 +1755,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         return pane.lightOpacity*smoothstep(elapsed/(pane.lightFade??(.05+.05*windowRandom(pane.lightDelay))));
       }
-      var windowGlowSprites=new Map();
       function projectedWindow(points){
         var projected=projectedWindows.get(points);
         if(projected)return projected;
@@ -1771,63 +1768,44 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var p=vertices[i];left=Math.min(left,p.x);right=Math.max(right,p.x);
           top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
         }
-        var haloWidth=Math.max(18,(right-left)*1.56),haloHeight=Math.max(18,(bottom-top)*2.06);
         projected={vertices:vertices,left:left,right:right,top:top,bottom:bottom,
-          cx:(left+right)*.5,cy:top+(bottom-top)*.38,haloWidth:haloWidth,haloHeight:haloHeight,
-          onScreen:right+haloWidth*.5>=0&&left-haloWidth*.5<=width&&bottom+haloHeight*.5>=0&&top-haloHeight*.5<=height};
+          onScreen:right>=-2&&left<=width+2&&bottom>=-2&&top<=height+2};
         projectedWindows.set(points,projected);return projected;
       }
-      function windowGlowSprite(color){
-        var key=color.join(","),sprite=windowGlowSprites.get(key);
-        if(sprite)return sprite;
-        sprite=document.createElement("canvas");sprite.width=48;sprite.height=48;
-        var spriteContext=sprite.getContext("2d");
-        var gradient=spriteContext.createRadialGradient(24,24,1,24,24,24);
-        gradient.addColorStop(0,rgb(color,.3));
-        gradient.addColorStop(.55,rgb(color,.16));
-        gradient.addColorStop(1,rgb(color,0));
-        spriteContext.fillStyle=gradient;spriteContext.fillRect(0,0,48,48);
-        windowGlowSprites.set(key,sprite);
-        return sprite;
+
+      function tracePane(v){
+        ctx.beginPath();ctx.moveTo(v[0].x,v[0].y);
+        for(var i=1;i<4;i++)ctx.lineTo(v[i].x,v[i].y);
+        ctx.closePath();
       }
-      function drawWindowGlows(facePoints,windows){
-        if(!windows.length)return;
-        var facade=facePoints&&projectedPolygon(facePoints);
-        if(facade&&(!polygonOnScreen(facade,2)||facade.length<3))return;
+      // Test visibility at the wall, then clip the deeper glass against the opening.
+      function drawGlazing(pane,bounds,fade,factory,gradient){
+        var a=bounds.vertices,g=projectedWindow(pane.glass).vertices;
+        if(!g[0].visible||!g[1].visible||!g[2].visible||!g[3].visible)return;
         ctx.save();
-        if(facade){
-          ctx.beginPath();ctx.moveTo(facade[0].x,facade[0].y);
-          for(var corner=1;corner<facade.length;corner++)ctx.lineTo(facade[corner].x,facade[corner].y);
-          ctx.closePath();ctx.clip();
+        tracePane(a);ctx.clip();
+        ctx.globalAlpha=fade*.58;
+        ctx.lineWidth=(factory?.92:.65)*compactLineScale;
+        ctx.strokeStyle=gradient;
+        ctx.beginPath();
+        for(var i=0;i<4;i++){
+          ctx.moveTo(a[i].x,a[i].y);ctx.lineTo(g[i].x,g[i].y);
         }
-        ctx.globalCompositeOperation='lighter';
-        for(var i=0;i<windows.length;i++){
-          var window=windows[i],bounds=projectedWindow(window.points);
-          if(!bounds.onScreen||bounds.right-bounds.left<=8||bounds.bottom-bounds.top<=7)continue;
-          ctx.globalAlpha=window.alpha*window.glowStrength;
-          var x=Math.round(bounds.cx-bounds.haloWidth*.5),y=Math.round(bounds.cy-bounds.haloHeight*.5);
-          var w=Math.max(1,Math.round(bounds.haloWidth)),h=Math.max(1,Math.round(bounds.haloHeight));
-          ctx.drawImage(windowGlowSprite(window.color),x,y,w,h);
-        }
+        ctx.stroke();
+        tracePane(g);
+        ctx.globalAlpha=fade*(.55+.45*pane.brightness);
+        ctx.strokeStyle=pane.brightness>.5?'#eee':gradient;
+        ctx.stroke();
+        ctx.beginPath();ctx.moveTo(g[0].x,g[0].y);ctx.lineTo(g[1].x,g[1].y);
+        ctx.lineWidth=(factory?1.15:.8)*compactLineScale;
+        ctx.strokeStyle='#ddd';ctx.stroke();
         ctx.restore();
-      }
-      function drawWindowLight(points,color,alpha,depthClipped,facePoints,glowStrength=.55,glowAlreadyDrawn=false,drawSill=true){
-        var projected=projectedWindow(points);
-        if(projected.vertices.some(p=>!p.visible)||!projected.onScreen)return;
-        if(!glowAlreadyDrawn)drawWindowGlows(facePoints,[{points:points,color:color,alpha:alpha,glowStrength:glowStrength}]);
-        var paneColor=rgb(mixColor(color,[255,255,255],.18));
-        if(depthClipped)fillSurface3D(points,paneColor,alpha);
-        else fillPolygon3D(points,paneColor,null,alpha);
-        if(drawSill)strokePath3D(panePaths(points).sill,rgb(mixColor(color,[255,255,255],.48)),alpha*.48,1.05);
-        if(depthClipped&&projected.right-projected.left>12){
-          strokePath3D(closedPath(points),rgb(color),alpha*.12,1.5);
-        }
       }
       function drawStreetscape(head){
         var time=reduceMotion?0:performance.now()*.00035;
         var lightNow=performance.now();
         var insideFactory=cameraX>84&&cameraX<184&&cameraZ>-214&&cameraZ<-163;
-        var queue=[],active=[],factoryWindows=[];
+        var queue=[],active=[];
         var renderStats=streetscapeRenderStats;
         renderStats.culledBuildings=0;renderStats.culledFaces=0;renderStats.queuedFaces=0;
         function faceDepth(face){return (face.mid[0]-cameraX)*cameraForward[0]+(face.mid[1]-cameraY)*cameraForward[1]+(face.mid[2]-cameraZ)*cameraForward[2]}
@@ -1877,7 +1855,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){ctx.save();ctx.globalAlpha=smoothstep((grow-.35)/.4);maskArchitecture(points);ctx.restore();
             fillPolygon3D(points,building.final?'#000':rgb([65,65,65],face.normal[1]>0?.025:.04),null,smoothstep((grow-.55)/.4)*leave);
-            var litWindows=[];
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
@@ -1885,25 +1862,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(amount>.95)fillPolygon3D(pane.points,'#000000',null,smoothstep((amount-.95)/.05)*leave);
                 return;
               }
-              if(amount>.95&&pane.glass)fillPolygon3D(pane.points,'#000000',null,leave*.8);
-              var light=panePower(building,pane);
-              var brightness=windowLightAmount(pane,light,lightNow,building.final);
-              if(brightness>0&&amount>.95){
-                var paneAlpha=brightness*smoothstep((amount-.95)/.05)*leave;
-                if(windowVisible(pane.points)){
-                  var lit={points:pane.glass||pane.points,outline:pane.bands?null:pane.points,reveal:pane.reveal||[],
-                    face:face.points,color:pane.lightColor,alpha:paneAlpha,glowStrength:pane.glowStrength||.55};
-                  if(building.final)factoryWindows.push(lit);
-                  else litWindows.push(lit);
-                }
-              }
+              pane.brightness=windowLightAmount(pane,panePower(building,pane),lightNow,building.final);
             });
-            if(litWindows.length){
-              if(detailMode!=="low")drawWindowGlows(points,litWindows);
-              litWindows.forEach(function(pane){
-                drawWindowLight(pane.points,pane.color,pane.alpha,false,pane.face,pane.glowStrength,true);
-              });
-            }
             return;}
             // A travelling, continuous light band sweeps across the complete facade.
             // Its phase never resets: scrolling adds motion without a blinking loop seam.
@@ -1988,39 +1948,26 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 pane.bands.forEach(edge=>curtainWallLines.push(partialPath3D(edge,amount)));
                 return;
               }
+              var bounds=projectedWindow(points);
+              if(!pane.pier&&bounds.right!==undefined&&!bounds.onScreen)return;
               if(pane.pier)windowFrames.push(partialPath3D(pane.pier,amount));
+              if(pane.glass&&bounds.onScreen&&amount>.7&&bounds.right-bounds.left>(building.final?4:7)&&bounds.bottom-bounds.top>3&&windowVisible(points)){
+                drawGlazing(pane,bounds,fade*smoothstep((amount-.7)/.3),building.final,gradient);
+              }else if(pane.brightness>0&&bounds.onScreen&&amount>.95){
+                strokePath3D(closedPath(points),'#eee',fade*pane.brightness,1.2);
+              }
               var path=partialPath3D(closedPath(points),amount);
               if(path.length>1){
                 if(pane.curtainWall)curtainWallLines.push(path);
                 else windowFrames.push(path);
-                if(!pane.curtainWall&&pane.glass&&(detailMode!=="low"||building.final)&&(building.final||projectedWindow(points).right-projectedWindow(points).left>5)){
-                  windowFrames.push(partialPath3D(closedPath(pane.glass),amount));
-                  if(amount>.7&&(projectedWindow(points).right-projectedWindow(points).left>15||building.final))
-                    windowFrames.push(pane.reveal[0],pane.reveal[1],pane.reveal[2],pane.reveal[3]);
-                }
               }
             });
             strokePaths3D(windowFrames,'#070707',fade*(building.final?.42:contourTransition*.22),building.final?1.8:1.5);
-            strokePaths3D(windowFrames,building.final?'#c8d6dd':gradient,fade*(building.final?.95:.92),building.final?1.25:.65);
+            strokePaths3D(windowFrames,building.final?'#ddd':gradient,fade*(building.final?.95:.92),building.final?1.25:.65);
             strokePaths3D(curtainWallLines,gradient,fade*.92,.65);
             ctx.restore();
         });
-        // Clip each facade's diffuse window glow once, then depth-test the panes.
-        var factoryGlowBatches=new Map();
-        factoryWindows.forEach(function(pane){
-          var batch=factoryGlowBatches.get(pane.face);
-          if(!batch){batch=[];factoryGlowBatches.set(pane.face,batch);}
-          batch.push(pane);
-        });
-        if(detailMode!=="low")factoryGlowBatches.forEach(function(batch,face){drawWindowGlows(face,batch);});
-        factoryWindows.forEach(function(pane){
-          drawWindowLight(pane.points,pane.color,pane.alpha,false,pane.face,pane.glowStrength,true,false);
-          if(!pane.outline)return;
-          strokePath3D(closedPath(pane.outline),'#050505',.96,compactViewport?3:3.4);
-          strokePath3D(closedPath(pane.outline),'#d7e3e8',.9,compactViewport?1.25:1.5);
-          strokePaths3D(pane.reveal,'#c8d6dd',.88,compactViewport?1:1.2);
-          strokePath3D(closedPath(pane.points),'#eef4f6',.82,compactViewport?.9:1.1);
-        });
+
         active.forEach(function(building){if(building.final)drawFactoryDetails(building,head,lightNow,insideFactory);});
       }
       function prepareFactoryDetails(building){
@@ -2099,8 +2046,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             line([[lampX-.44,mountY,lampZ],[lampX-.44,fixtureY+.6,lampZ]],.08,.68);
             line([[lampX+.44,mountY,lampZ],[lampX+.44,fixtureY+.6,lampZ]],.08,.68);
             var lampPoints=[-.28,.28].map(function(offset){var x0=lampX+offset-.16,x1=lampX+offset+.16;return [[x0,fixtureY-.015,lampZ-halfDepth+.16],[x1,fixtureY-.015,lampZ-halfDepth+.16],[x1,fixtureY-.015,lampZ+halfDepth-.16],[x0,fixtureY-.015,lampZ+halfDepth-.16]].map(worldPoint);});
-            var ceilingGlow=[[lampX-3,fixtureY-.01,lampZ-4],[lampX+3,fixtureY-.01,lampZ-4],[lampX+3,fixtureY-.01,lampZ+4],[lampX-3,fixtureY-.01,lampZ+4]];
-            building.interiorLamps.push({points:lampPoints,glow:ceilingGlow.map(worldPoint),lightOn:true,lightOpacity:.9,lightDelay:0,lightFlicker:false,lightOnset:-1});
+            building.interiorLamps.push({points:lampPoints,lightOn:true,lightOpacity:.9,lightDelay:0,lightFlicker:false,lightOnset:-1});
           }
           function frameBox(x0,x1,y0,y1,z0,z1,stage,weight,solid){
             var points=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[x0,y0,z1]];
@@ -2315,8 +2261,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var light=windowLightAmount(lamp,power,lightNow,true);
           if(light<=0)return;
           lamp.points.forEach(function(points){
-            drawWindowLight(points,[255,226,181],light,true,lamp.glow);
-            strokePath3D(closedPath(points),rgb([255,246,224]),light*.6,.8);
+            strokePath3D(closedPath(points),'#eee',light*.95,1.05);
           });
         });
       }
