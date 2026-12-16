@@ -86,6 +86,8 @@
       .hero-intro-playing .hero-line-content { animation: none !important; }
     }
   </style>
+  <script defer src="site-data.js"></script>
+  <script defer src="assets/site-fields.js"></script>
 </head>
 <body>
   <div class="loader" id="scene-loader" role="status" aria-label="Загрузка сайта" aria-live="polite">
@@ -102,7 +104,7 @@
       <button class="hero-menu" id="hero-menu-toggle" type="button" aria-label="Открыть меню" aria-expanded="false" aria-controls="hero-menu-panel"><span class="hero-menu-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span><img class="hero-menu-close" src="assets/menu-close.svg" alt="" aria-hidden="true"></button>
       <nav class="hero-menu-panel" id="hero-menu-panel" aria-label="Меню сайта" aria-hidden="true" inert>
         <div class="hero-menu-links"><span>Наши услуги</span><span>Преимущества</span><span>Вопросы и ответы</span><span>Регионы</span></div>
-        <div class="hero-menu-contacts"><a href="tel:88002341064">8(800)-234-10-64</a><a href="mailto:info@sc.energy">info@sc.energy</a></div>
+        <div class="hero-menu-contacts"><a data-site="phone">Телефон</a><a data-site="email">Эл. почта</a></div>
       </nav>
     </header>
   <section class="hero" aria-labelledby="hero-title">
@@ -110,7 +112,7 @@
       <h1 class="hero-title" id="hero-title">NRG Group <em>Независимый</em> поставщик электрической энергии для бизнеса</h1>
       <div class="hero-aside">
         <p class="hero-description">Компания обеспечивает конкурентные преимущества за счет комплексного внедрения инновационных технологий и высокого клиенсткого сервиса поставщик электрической энергии для бизнеса.</p>
-        <div class="hero-contacts"><a href="tel:88002341064">8-800-234-10-64</a><a href="mailto:info@sc.energy">info@sc.energy</a></div>
+        <div class="hero-contacts"><a data-site="phone">Телефон</a><a data-site="email">Эл. почта</a></div>
       </div>
     </div>
   </section>

@@ -330,6 +330,8 @@
       .reveal { opacity: 1; transform: none; }
     }
   </style>
+  <script defer src="site-data.js"></script>
+  <script defer src="assets/site-fields.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -485,9 +487,9 @@
       <div class="wrap contact-grid">
         <div class="contact-copy reveal"><div class="eyebrow">Следующий шаг</div><h2>Обсудим вашу энергетику.</h2><p>Расскажите, где нужен порядок: в закупке, снабжении, эффективности или коммерческом учете.</p></div>
         <form class="contact-form reveal" id="demo-form">
-          <input name="name" autocomplete="name" placeholder="Как к вам обращаться" aria-label="Как к вам обращаться" required>
-          <input name="contact" autocomplete="email" placeholder="Телефон или электронная почта" aria-label="Телефон или электронная почта" required>
-          <button class="button" type="submit">Обсудить задачу <span aria-hidden="true">↗</span></button>
+          <input data-hint="name" aria-label="Как к вам обращаться" autocomplete="off" disabled>
+          <input data-hint="contact" aria-label="Телефон или электронная почта" autocomplete="off" disabled>
+          <button class="button" type="button" disabled>Обсудить задачу <span aria-hidden="true">↗</span></button>
           <div class="form-note" id="form-note" aria-live="polite">Демо-форма: данные никуда не отправляются.</div>
         </form>
       </div>
