@@ -47,7 +47,11 @@
     @keyframes hero-line-enter { from { opacity: 0; transform: translateY(105%); } to { opacity: 1; transform: translateY(0); } }
     @keyframes hero-content-enter { from { opacity: 0; transform: translateY(32px); clip-path: inset(0 0 100% 0); } to { opacity: 1; transform: translateY(0); clip-path: inset(0 0 0 0); } }
     @media (max-width: 1500px) { .hero-content { right: 5.2%; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 5vw; } .hero-aside { padding-top: 6vw; } .hero-description { font-size: 16px; } .hero-contacts a { font-size: 18px; } }
-    @media (max-width: 700px) { .hero, .hero-topbar { display: none; } }
+    @media (max-width: 700px) {
+      .hero { display: none; }
+      .hero-topbar { width: min(320px, calc(100% - 32px)); }
+      .hero-menu-panel { width: calc(100% + 2px); max-height: calc(97svh - 88px); overflow-y: auto; justify-content: flex-start; }
+    }
     .flight { position: relative; height: calc(100svh + 2500svh * var(--journey-span, 1)); }
     .screen {
       position: sticky; top: 0; width: 100%; height: 100svh; min-height: 0;
@@ -197,14 +201,14 @@
       window.addEventListener('scene-loader-finished',function(){
         prepareHeroLines();
         document.documentElement.classList.remove('hero-intro-pending');
-        if(window.innerWidth<=700||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+        if(!showLoaderAtStart||window.innerWidth<=700||window.matchMedia('(prefers-reduced-motion: reduce)').matches){
           document.documentElement.classList.add('hero-intro-settled');
           return;
         }
         document.documentElement.classList.add('hero-intro-playing');
       },{once:true});
       var loader=document.getElementById("scene-loader");
-      var showLoaderAtStart=window.scrollY<=24;
+      var showLoaderAtStart=true;
       var loaderHiddenScheduled=false;
       var loaderStartedAt=Date.now();
       var reducedLoaderMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -212,9 +216,10 @@
       var loaderFadeDuration=reducedLoaderMotion?0:1600;
       var loaderIntroTimer=null,loaderFadeTimer=null;
       var sceneRendered=false,documentLoaded=document.readyState==="complete";
-      var mapAssetsReady=false,loaderFinishing=!showLoaderAtStart;
-      if(showLoaderAtStart)document.body.classList.add("loading-start");
-      else loader.classList.add("is-hidden");
+      var mapAssetsReady=false,loaderFinishing=false;
+      // Scroll restoration may happen before this script or just before pageshow.
+      if(window.scrollY>24)skipInitialLoader();
+      else document.body.classList.add("loading-start");
       function skipInitialLoader(){
         if(!showLoaderAtStart)return;
         showLoaderAtStart=false;loaderFinishing=true;
@@ -1198,10 +1203,31 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           sharpBox(w*.14,w*.49,h*.43,h*.65,-d*.22,-d*.76,true);
           sharpBox(-w*.42,-w*.04,h*.86,h*.94,-d*.27,-d*.7,false);
         }
+        // Build landings in the local coordinate system of each street entrance.
+        // Using solid prisms keeps steps in the same depth pass as the facade.
+        function addEntranceSteps(face,door){
+          var a=door.points[0],b=door.points[1],span=Math.hypot(b[0]-a[0],b[2]-a[2]);
+          if(span<1.2||door.points[2][1]<2.8)return;
+          var count=building.office||building.refinedPair?3:2;
+          var rise=.16,run=.34,landing=.68;
+          var ux=(b[0]-a[0])/span,uz=(b[2]-a[2])/span;
+          var length=Math.hypot(...face.normal),nx=face.normal[0]/length,nz=face.normal[2]/length;
+          function corner(u,v){return [a[0]-x+ux*u+nx*v,a[2]-z+uz*u+nz*v];}
+          a[1]=b[1]=count*rise;
+          for(var step=0;step<count;step++){
+            var front=landing+(count-step-1)*run,margin=.18+.045*(count-step-1);
+            prism([corner(-margin,front),corner(span+margin,front),corner(span+margin,0),corner(-margin,0)],
+              rise*step,rise*(step+1),false);
+          }
+        }
         // Keep rear-wall panes; the depth buffer hides them only from the current viewpoint.
         if(!building.final)faces.forEach(function(face){
           face.windows.forEach(function(pane){
-            if(pane.door){pane.lightOn=false;return;}
+            if(pane.door){
+              pane.lightOn=false;
+              if(building.office||building.refinedPair||building.block%3===0)addEntranceSteps(face,pane);
+              return;
+            }
             if(pane.bands||pane.curtainWall||pane.lineGlazing)return;
             var p=pane.points,centre=p.reduce((sum,point)=>sum.map((value,axis)=>value+point[axis]/p.length),[0,0,0]);
             var inset=pane.frameInset*(width<700?.78:1);
