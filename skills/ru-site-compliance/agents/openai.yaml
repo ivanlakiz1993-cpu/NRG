@@ -1,0 +1,4 @@
+interface:
+  display_name: "Сайт по требованиям РФ"
+  short_description: "Проектирование и проверка сайта по требованиям РФ"
+  default_prompt: "Используй $ru-site-compliance для проектирования и проверки сайта в РФ."
