@@ -71,6 +71,13 @@ $checks = @'
         check(detailAmount(1,.99)===1,'Late workshop details finish revealing');
         var panes=finalFactory.faces.flatMap(f=>f.windows);
         check(new Set(panes).size===panes.length,'Facade sections do not share mutable windows');
+        check(streetscape.every(building=>building.faces.every(face=>face.windows.every(pane=>{
+          if(!pane.glass)return true;
+          function offset(glass){
+            return glass.reduce((sum,p,i)=>sum+p.reduce((d,v,j)=>d+(v-pane.points[i][j])*face.unitNormal[j],0),0)/4;
+          }
+          return offset(pane.glass)<0&&(!building.final||offset(pane.insideGlass)>0);
+        }))),"Glass recedes along the wall normal from each viewing side");
         var recessedPanes=panes.filter(pane=>pane.glass&&pane.reveal);
         check(recessedPanes.length>0&&recessedPanes.every(pane=>pane.glass.length===4&&pane.reveal.length===4&&pane.reveal.every(path=>path.length===2)),'Workshop windows have recessed glass and four-sided reveals '+recessedPanes.length+'/'+panes.length);
         check(finalFactory.faces.every(face=>face.windows.every(pane=>{
@@ -96,7 +103,7 @@ $checks = @'
         });
         var visibleLitFactoryPanes=litFactoryPanes.filter(function(pane){
           var points=pane.glass||pane.points,projected=projectedWindow(points);
-          return projected.onScreen&&windowVisible(points);
+          return projected.onScreen&&windowVisible(pane.points);
         });
         var filledFactoryPane=visibleLitFactoryPanes.some(function(pane){
           var projected=projectedWindow(pane.glass||pane.points);
