@@ -1572,13 +1572,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         fillSurface3D(hydroPanels[0].points,hydroPanels[0].color,reveal);
         drawMovingWater(reveal);
       }
-      // Rolling, contour-only land and opaque ivory turbines sit to the left of the factory.
+      // Rolling, contour-only land and black, outlined turbines sit to the left of the factory.
       var windLand={centerX:-55,centerZ:-329,radiusX:126,radiusZ:112};
-      var windSoil=[112,133,77],windSoilLight=[143,158,100],windTurbineIvory='#f5f0df',windTurbineShade='#d9cfb5',windTurbineEdge=[126,108,74];
+      var windSoil=[112,133,77],windSoilLight=[143,158,100];
       var windTurbines=[
-        {x:-63,z:-238,height:15,radius:8,phase:.3},
-        {x:-30,z:-282,height:21,radius:11,phase:1.5},
-        {x:3,z:-324,height:27,radius:14,phase:2.7}
+        {x:-54,z:-262,height:21,radius:12.4,phase:.3},
+        {x:-32,z:-309,height:29.4,radius:17,phase:1.5},
+        {x:10,z:-366,height:37.8,radius:21.7,phase:2.7}
       ];
       var windTerrain=null;
       function windGroundHeight(x,z){
@@ -1623,57 +1623,113 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         strokePaths3D(furrows,rgb(windSoil),reveal*.94,.82);
         strokePaths3D(hillContours,rgb(windSoilLight),reveal*.72,.72);
 
-        windTurbines.forEach(function(turbine){
-          var h=turbine.height,groundY=windGroundHeight(turbine.x,turbine.z),rotorY=groundY+h;
-          // Rotor plane faces the approaching camera; the tapered mast is a solid four-face shell.
-          function local(side,y,depth){return [turbine.x+side*.85-depth*.527,y,turbine.z+side*.527+depth*.85];}
-          var baseWidth=.68,topWidth=.23,baseDepth=.42,topDepth=.18;
-          var base=turbine.base||(turbine.base=[local(-baseWidth,groundY,-baseDepth),local(baseWidth,groundY,-baseDepth),local(baseWidth,groundY,baseDepth),local(-baseWidth,groundY,baseDepth)]);
-          var top=turbine.top||(turbine.top=[local(-topWidth,rotorY,-topDepth),local(topWidth,rotorY,-topDepth),local(topWidth,rotorY,topDepth),local(-topWidth,rotorY,topDepth)]);
-          var mastFaces=turbine.mastFaces||(turbine.mastFaces=[
-            [base[0],base[1],top[1],top[0]],
-            [base[1],base[2],top[2],top[1]],
-            [base[2],base[3],top[3],top[2]],
-            [base[3],base[0],top[0],top[3]]
-          ]);
-          fillSurface3D(mastFaces[1],windTurbineShade,reveal);
-          fillSurface3D(mastFaces[2],windTurbineIvory,reveal);
-          var mastLines=turbine.mastLines||(turbine.mastLines=[
-            [base[1],base[2],base[3]],[top[1],top[2],top[3]],
-            [base[1],top[1]],[base[2],top[2]],[base[3],top[3]]
-          ]);
-          strokePaths3D(mastLines,rgb(contourBase),reveal,1.05);
-
-          // Opaque, faceted nacelle with a visible depth edge.
-          var nacelleFront=turbine.nacelleFront||(turbine.nacelleFront=[local(-.58,rotorY-.43,.34),local(.58,rotorY-.43,.34),local(.58,rotorY+.52,.34),local(-.58,rotorY+.52,.34)]);
-          var nacelleBack=turbine.nacelleBack||(turbine.nacelleBack=[local(-.58,rotorY-.43,-.34),local(.58,rotorY-.43,-.34),local(.58,rotorY+.52,-.34),local(-.58,rotorY+.52,-.34)]);
-          fillSurface3D(nacelleFront,windTurbineIvory,reveal);
-          var nacelleSide=turbine.nacelleSide||(turbine.nacelleSide=[nacelleFront[1],nacelleBack[1],nacelleBack[2],nacelleFront[2]]);
-          fillSurface3D(nacelleSide,windTurbineShade,reveal);
-          var nacelleLines=turbine.nacelleLines||(turbine.nacelleLines=[
-            closedPath(nacelleFront),
-            [nacelleFront[1],nacelleBack[1],nacelleBack[2],nacelleFront[2]]
-          ]);
-          strokePaths3D(nacelleLines,rgb(contourBase),reveal,1);
-
-          var angle=(reduceMotion?0:time*.38)+turbine.phase;
-          for(var blade=0;blade<3;blade++){
-            var a=angle+blade*Math.PI*2/3,dy=Math.cos(a),ds=Math.sin(a),ny=-ds,ns=dy,r=turbine.radius;
-            var root=local(ds*.42,rotorY+dy*.42,.48);
-            var tip=local(ds*r,rotorY+dy*r,.48);
-            var edgeA=local(ds*r*.25+ns*.43,rotorY+dy*r*.25+ny*.43,.48);
-            var edgeB=local(ds*r*.49-ns*.28,rotorY+dy*r*.49-ny*.28,.48);
-            var bladeFace=[root,edgeA,tip,edgeB];
-            fillSurface3D(bladeFace,windTurbineIvory,reveal);
-            var leadingRidge=local(ds*r*.91+ns*.09,rotorY+dy*r*.91+ny*.09,.5);
-            strokePath3D(bladeFace.concat([root]),rgb(contourBase),reveal,1);
-            strokePath3D([root,leadingRidge],rgb(windTurbineEdge),reveal*.8,.72);
+        // Paint distant machines first so the nearer silhouettes cover them.
+        for(var i=windTurbines.length-1;i>=0;i--){
+          var turbine=windTurbines[i];
+          if(!turbine.model)turbine.model=buildWindTurbine(turbine);
+          if(geometryOnScreen(turbine.model.bounds,3))drawWindTurbine(turbine,time,reveal);
+        }
+      }
+      function buildWindTurbine(t){
+        var ground=windGroundHeight(t.x,t.z),h=t.height,r=t.radius,scale=h/30;
+        function local(s,y,d){return [t.x+s*.85-d*.527,ground+y,t.z+s*.527+d*.85];}
+        function circle(y,d,radius){
+          var points=[];
+          for(var i=0;i<16;i++){
+            var a=i*Math.PI/8;
+            points.push(local(Math.cos(a)*radius,y+Math.sin(a)*radius,d));
           }
-          var hub=turbine.hub;
-          if(!hub){hub=[];for(var k=0;k<=20;k++){var a=k*Math.PI/10;hub.push(local(Math.cos(a)*.68,rotorY+Math.sin(a)*.68,.55));}turbine.hub=hub;turbine.hubFace=hub.slice(0,-1);}
-          fillSurface3D(turbine.hubFace,windTurbineIvory,reveal);
-          strokePath3D(hub,rgb(contourBase),reveal,1.15);
-        });
+          return points;
+        }
+        var bounds=[],shell=[],seams=[];
+        for(var s of [-r-1,r+1])for(var y of [-.5,h+r+1])for(var d of [-4,3])bounds.push(local(s,y,d));
+        function section(y,w,depth){
+          return [local(-w,y,-depth),local(w,y,-depth),local(w,y,depth),local(-w,y,depth)];
+        }
+        var base=section(.42,.91*scale,.78*scale),top=section(h,.44*scale,.39*scale);
+        var foot=section(.01,1.35*scale,1.13*scale),rim=section(.42,1.35*scale,1.13*scale);
+        // Keep only the visible side of each tapered shell at draw time.
+        function towerPart(lower,upper){
+          shell.push([lower[3],lower[2],upper[2],upper[3]],
+            [lower[2],lower[1],upper[1],upper[2]],[lower[0],lower[3],upper[3],upper[0]]);
+        }
+        towerPart(foot,rim);towerPart(base,top);
+        for(var f of [.12,.36,.61,.83]){
+          var band=section(.42+(h-.42)*f,(.91-.47*f)*scale,(.78-.39*f)*scale);
+          seams.push([band[3],band[2]]);
+        }
+        function panel(l,b,right,upper,d){
+          return [local(l,b,d),local(right,b,d),local(right,upper,d),local(l,upper,d)];
+        }
+        var door=panel(-.38*scale,.45,.38*scale,2.38,.8*scale);
+        seams.push(closedPath(door),[local(.14*scale,1.35,.81*scale),local(.32*scale,1.35,.81*scale)]);
+        var front=panel(-.94*scale,h-.77*scale,.94*scale,h+.83*scale,.82*scale);
+        var rear=panel(-.78*scale,h-.58*scale,.78*scale,h+.73*scale,-2.62*scale);
+        var casing=[[front[0],rear[0],rear[1],front[1]],[front[1],rear[1],rear[2],front[2]],
+          [front[3],rear[3],rear[0],front[0]],front];
+
+        var hub=circle(h,1.74*scale,.81*scale),cap=circle(h,1.98*scale,.45*scale);
+        return {local:local,bounds:bounds,shell:shell,rim:rim,seams:seams,casing:casing,
+          hub:hub,cap:cap,centre:local(0,h,1.74*scale)};
+      }
+      // Most rotor faces are against open sky. Only use a pixel mask where
+      // the depth tiles contain closer geometry, such as a passing building.
+      function windSurface(points,alpha,weight){
+        var v=projectedPolygon(points);
+        if(!polygonOnScreen(v,2))return;
+        var left=width,right=0,top=height,bottom=0,far=0;
+        for(var i=0;i<v.length;i++){
+          left=Math.min(left,v[i].x);right=Math.max(right,v[i].x);
+          top=Math.min(top,v[i].y);bottom=Math.max(bottom,v[i].y);far=Math.max(far,v[i].depth);
+        }
+        var step=depthTileSize/depthScale;
+        for(var y=Math.max(0,Math.floor(top/step))*step;y<=bottom&&y<height;y+=step){
+          for(var x=Math.max(0,Math.floor(left/step))*step;x<=right&&x<width;x+=step){
+            if(depthTileAt(x+.01,y+.01).max>1/far){
+              fillSurface3D(points,'#000',alpha);
+              strokePath3D(closedPath(points),'#cdcdcd',alpha,weight);
+              return;
+            }
+          }
+        }
+        ctx.save();
+        ctx.beginPath();ctx.moveTo(v[0].x,v[0].y);
+        for(var j=1;j<v.length;j++)ctx.lineTo(v[j].x,v[j].y);
+        ctx.closePath();ctx.globalAlpha=alpha;
+        ctx.fillStyle='#000';ctx.fill();
+        ctx.strokeStyle='#cdcdcd';ctx.lineJoin='round';
+        ctx.lineWidth=weight*compactLineScale;ctx.stroke();
+        ctx.restore();
+      }
+      function drawWindTurbine(t,time,alpha){
+        var m=t.model,local=m.local,h=t.height,r=t.radius,scale=h/30;
+        var side=(cameraX-t.x)*.85+(cameraZ-t.z)*.527>0?1:2;
+        var centre=projectInto(...m.centre,scratchA);
+        var fine=centre.visible?smoothstep((centre.scale*r-36)/22):0;
+        function outline(face,weight){
+          windSurface(face,alpha,weight);
+        }
+        outline(m.shell[side],.72);outline(m.shell[0],.85);outline(m.rim,.8);
+        outline(m.shell[3+side],.76);outline(m.shell[3],1);
+        if(fine)strokePaths3D(m.seams,'#aaa',alpha*fine*.86,.78);
+        outline(m.casing[0],.75);outline(m.casing[side],.9);outline(m.casing[3],.95);
+        var angle=t.phase+(reduceMotion?0:time*4.4/r);
+        for(var blade=0;blade<3;blade++){
+          var a=angle+blade*Math.PI*2/3,ds=Math.sin(a),dy=Math.cos(a);
+          function point(u,v){
+            return local(r*(ds*u+dy*v),h+r*(dy*u-ds*v),1.42*scale);
+          }
+          var face=[point(.026,-.019),point(.026,.019),point(.19,.039),point(.52,.026),
+            point(.96,.005),point(1,-.002),point(.97,-.009),point(.36,-.029),point(.17,-.033)];
+          outline(face,1.05);
+          if(fine){
+            strokePath3D([point(.11,-.028),point(.11,.028)],'#aaa',alpha*fine,.85);
+            strokePath3D([point(.18,.013),point(.53,.007),point(.87,0)],'#999',alpha*fine*.78,.68);
+            strokePath3D([point(.86,-.012),point(.86,.009)],'#bbb',alpha*fine,.85);
+          }
+        }
+        outline(m.hub,1.05);
+        if(fine)windSurface(m.cap,alpha*fine,.85);
       }
       function drawingProgress(building,head){
         if(building.final)return smoothstep((currentRouteIndex-originalRouteEnd+25)/150);
