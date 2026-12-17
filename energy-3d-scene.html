@@ -195,6 +195,7 @@
       var heroTopbar=document.querySelector('.hero-topbar');
       var flight=document.querySelector('.flight');
       var contactFinale=document.querySelector('.contact-finale');
+      var desktopContacts=matchMedia('(min-width: 1025px)');
       var heroMenuToggle=document.getElementById('hero-menu-toggle');
       var heroMenuPanel=document.getElementById('hero-menu-panel');
       function setHeroMenuOpen(open){
@@ -549,7 +550,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         requestAnimationFrame(function(){resizePending=false;resize();});
       }
       function resize() {
-        var rect=canvas.getBoundingClientRect();
+        var rect=canvas.parentElement.getBoundingClientRect();
         var nextWidth=Math.max(1,rect.width),nextHeight=Math.max(1,rect.height);
         if(width===nextWidth&&height===nextHeight&&canvas.width>0&&canvas.height>0)return;
         width=nextWidth; height=nextHeight;
@@ -2920,7 +2921,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         };
       }
       function mapLayout(){
-        if(matchMedia('(min-width: 1025px)').matches){
+        if(desktopContacts.matches){
           var unit=width/1920;
           return {x:229.238*unit,y:81*unit,w:1462.015*unit,h:908.378*unit,scale:1462.015*unit/1177};
         }
@@ -2979,14 +2980,20 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function drawMapContours(state,layout){
         if(!mapLoaded||state.power<=0)return;
+        var gray=desktopContacts.matches;
+        if(gray&&!mapBurnLanes.length){
+          ctx.save();ctx.globalAlpha=.6*state.power;
+          ctx.drawImage(mapImage,layout.x,layout.y,layout.w,layout.h);
+          ctx.restore();return;
+        }
         var time=performance.now()/1000,scale=layout.scale;
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
-          ctx.lineWidth=Math.max(.52,.46/scale)*compactLineScale;ctx.globalAlpha=.9;
+          ctx.lineWidth=gray?.35:Math.max(.52,.46/scale)*compactLineScale;ctx.globalAlpha=gray?1:.9;
           lane.parts.forEach(function(part,partIndex){
             // Keep the northern islands the same violet as their mainland region.
-            var colorLane=part.id==='RU-SA'?1:index,color=mixColor(wireColors[colorLane],[220,246,255],.35);
+            var colorLane=part.id==='RU-SA'?1:index,color=gray?[153,153,153]:mixColor(wireColors[colorLane],[220,246,255],.35);
             ctx.strokeStyle=rgb(color);
             // Every region starts together; closed contours grow in both directions.
             var amount=part.length*state.power,from=part.closed?part.entry-amount*.5:0;
@@ -3007,7 +3014,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           });
         });
         ctx.restore();
-        if(state.power===1){
+        if(state.power===1&&!gray){
           prepareMapLayers(layout);
           ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.17;
           ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
@@ -3028,10 +3035,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         // The caller is in SVG space; draw sparks in CSS pixels for stable sizing.
         ctx.save();ctx.translate(-layout.x/scale,-layout.y/scale);ctx.scale(1/scale,1/scale);
         ctx.globalCompositeOperation='lighter';ctx.setLineDash([]);ctx.lineCap='round';
-        var color=mixColor(wireColors[colorLane],[255,242,208],.55);
+        var color=desktopContacts.matches?[218,218,218]:mixColor(wireColors[colorLane],[255,242,208],.55);
         var glow=crossingSparkSprite(color);
         ctx.drawImage(glow,Math.round(head[0]-16),Math.round(head[1]-16),32,32);
-        ctx.fillStyle='#fff7df';
+        ctx.fillStyle=desktopContacts.matches?'#fff':'#fff7df';
         ctx.beginPath();ctx.arc(head[0],head[1],1.25,0,Math.PI*2);ctx.fill();
         for(var spark=0;spark<(detailMode==="low"?4:8);spark++){
           var phase=(time*1.35+spark*.173+lane*.31)%1,angle=spark*2.399+lane*1.7;
@@ -3049,7 +3056,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         camera(i);
         prepareView();
         advanceMapBurn(journeyIndex,performance.now());
+        contactFinale.classList.toggle('has-map',mapBurnProgress>0);
         contactFinale.classList.toggle('is-ready',mapBurnProgress>=1);
+        // Keep the entire map on the original scene canvas on short desktops.
+        var sceneHeight=desktopContacts.matches&&mapBurnProgress>0?Math.max(height,width*1036/1920):height;
+        if(canvas.height!==Math.round(sceneHeight*dpr)){
+          canvas.height=Math.round(sceneHeight*dpr);
+          ctx.setTransform(dpr,0,0,dpr,0,0);
+          ctx.imageSmoothingQuality='high';
+        }
+        canvas.style.height=sceneHeight>height?sceneHeight+'px':'';
+        if(sceneHeight>height){
+          ctx.fillStyle='#000';ctx.fillRect(0,height-1,width,sceneHeight-height+1);
+        }
         var finale=mapFinaleState(journeyIndex);
         drawBackground();
         if(finale.darkness<1){
@@ -3069,8 +3088,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }else{
           drawInnerCurrent(ribbons,time);drawCrossingSparks(ribbons,time);
         }
-        if(finale.handoff>0){
-          if(finale.power>0)drawMapContours(finale,layout);
+        if(finale.handoff>0&&finale.power>0){
+          drawMapContours(finale,layout);
         }
       }
       function render(time) { draw(time); }
