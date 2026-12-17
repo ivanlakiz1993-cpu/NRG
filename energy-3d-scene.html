@@ -115,7 +115,7 @@
     }
   </style>
   <script defer src="site-data.js?v=8fe6f98"></script>
-  <link rel="stylesheet" href="assets/contacts.css?v=contact-stop-4">
+  <link rel="stylesheet" href="assets/contacts.css?v=contact-stop-5">
   <script defer src="assets/contacts.js?v=8fe6f98"></script>
   <script defer src="assets/site-fields.js?v=8fe6f98"></script>
 </head>
@@ -128,6 +128,25 @@
   <main class="flight" id="top" aria-label="Интерактивная 3D-сцена энергопередачи">
     <div class="screen">
       <canvas id="scene" aria-label="Три электрических потока поднимаются над плотиной и плавно прорисовывают границы регионов на карте России"></canvas>
+      <div class="contact-finale">
+        <section class="contacts-content" aria-labelledby="contacts-title">
+          <div class="russia-map" aria-hidden="true"></div>
+          <h2 id="contacts-title">Наши контакты</h2>
+          <div class="contact-columns">
+            <section>
+              <h3>География деятельности</h3>
+              <div class="city-scroll">
+                <input type="range" min="0" max="1000" value="0" aria-label="Прокрутка списка городов" aria-controls="cities" aria-orientation="vertical">
+                <ul id="cities"></ul>
+              </div>
+            </section>
+            <section class="offices">
+              <h3>Наши представительства</h3>
+              <div class="office-list"></div>
+            </section>
+          </div>
+        </section>
+      </div>
     </div>
     <header class="hero-topbar">
       <div class="hero-controls">
@@ -150,25 +169,9 @@
       </div>
     </div>
   </section>
+    <div id="contacts" aria-hidden="true"></div>
   </main>
-  <div class="contact-finale">
-    <section id="contacts" aria-labelledby="contacts-title">
-      <div class="russia-map" aria-hidden="true"></div>
-      <h2 id="contacts-title">Наши контакты</h2>
-      <div class="contact-columns">
-        <section>
-          <h3>География деятельности</h3>
-          <div class="city-scroll">
-            <input type="range" min="0" max="1000" value="0" aria-label="Прокрутка списка городов" aria-controls="cities" aria-orientation="vertical">
-            <ul id="cities"></ul>
-          </div>
-        </section>
-        <section class="offices">
-          <h3>Наши представительства</h3>
-          <div class="office-list"></div>
-        </section>
-      </div>
-    </section>
+  <div class="footer-shell">
     <footer class="contact-footer">
       <nav aria-label="Навигация в подвале">
         <a data-section="services">Услуги</a><a data-section="advantages">Преимущества</a><a data-section="clients">Наши клиенты</a><a data-section="contacts">Наши контакты</a>
@@ -3093,7 +3096,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           contactReadyAt=now+500;
         }
       }
-      // Only intercept the approach from below. Forward motion is always native.
+      // Accumulate wheel input against a single destination during the return from the footer.
+      var footerDestination=null;
       window.addEventListener('wheel',function(event){
         if(!desktopContacts.matches||event.ctrlKey||!event.deltaY||event.defaultPrevented||
            event.target.closest?.('.city-scroll, .hero-menu-panel'))return;
@@ -3101,11 +3105,21 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var distance=stop-scrollY;
         var delta=event.deltaY*(event.deltaMode===1?32:event.deltaMode===2?innerHeight:1);
         var now=performance.now();
+        if(delta>0||distance>=-1||now-lastWheelAt>450)footerDestination=null;
         if(Math.abs(distance)>1){
           wheelEffort=0;
-          if(distance<0&&delta<=distance){
+          if(distance<0&&delta<0){
             event.preventDefault();
-            window.scrollTo({top:stop,behavior:reduceMotion?'instant':'smooth'});
+            lastWheelAt=now;
+            var next=Math.max(stop,Math.min(scrollY,footerDestination??scrollY)+delta);
+            if(next!==footerDestination){
+              footerDestination=next;
+              window.scrollTo({top:next,behavior:reduceMotion?'instant':'smooth'});
+            }
+          }else if(distance>0&&delta>=distance){
+            // Stop the incoming gesture without changing the document height.
+            event.preventDefault();
+            window.scrollTo({top:stop,behavior:'instant'});
           }
           return;
         }
@@ -3123,11 +3137,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }else if(wheelEffort<240)event.preventDefault();
         else wheelEffort=0;
       },{passive:false});
-      function alignContacts(){
-        // Follow native scroll events rather than the throttled canvas frame rate.
-        var offset=desktopContacts.matches&&mapOpacity>0 ? Math.min(0,scrollY+innerHeight-flight.offsetHeight) : 0;
-        contactFinale.style.transform=offset?'translateY('+offset+'px)':'';
-      }
       function draw(){
         var journeyIndex=sceneStart+scrollProgress*(journeyEnd-sceneStart);
         const i=Math.min(routeEnd,journeyIndex),head=at(i);
@@ -3140,7 +3149,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         contactFinale.classList.toggle('is-ready',mapBurnProgress>=1);
         // The map stays on the sticky canvas. Keep its markers aligned during fade-out.
         contactFinale.style.opacity=mapOpacity>0&&mapOpacity<1?mapOpacity:'';
-        if(!mapOpacity&&contactFinale.style.transform)alignContacts();
         var finale=mapFinaleState(journeyIndex);
         drawBackground();
         if(finale.darkness<1){
@@ -3256,7 +3264,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(desiredY>=maxScroll-2)target=1;
       }
       function update(){
-        if(mapOpacity>0)alignContacts();
         if(introStartTime>0&&introProgress<1&&Math.abs(scrollY-introStartScrollY)>2){
           introBaseOffset+=introScrollDistance*introProgress;
           introScrollDistance=0;introProgress=1;sceneManuallyScrolled=true;
