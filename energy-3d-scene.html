@@ -1886,9 +1886,44 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var u=i/12;
           light.addColorStop(u,rgb(mixColor(peak,shadow,smoothstep(u))));
         }
-        return {gradient:light,tint:rgb(tone),reflection:rgb(mixColor(tone,[255,246,225],.48)),
+        return {gradient:light,tint:rgb(tone),halo:Math.round(warmth*2),
           x:.18+.64*windowRandom(seed+5),y:.08+.34*windowRandom(seed+6),
           spread:.62+.44*windowRandom(seed+7),reach:1.04+.48*windowRandom(seed+9)};
+      }
+      // Shared normalized falloff, with no blur filter or offscreen surfaces.
+      var roomHalos=[];
+      function roomHalo(index){
+        if(roomHalos[index])return roomHalos[index];
+        var light=ctx.createRadialGradient(0,0,0,0,0,1);
+        var color=mixColor([255,166,72],[255,227,174],index*.5);
+        for(var i=0;i<=12;i++){
+          var d=i/12;
+          light.addColorStop(d,rgb(color,Math.exp(-2.6*d*d)*smoothstep((1-d)*3)));
+        }
+        roomHalos[index]=light;
+        return light;
+      }
+      function drawRoomHalo(pane,bounds,alpha,size){
+        if(detailMode==='low'||size<=10||alpha<=.01)return;
+        if(!bounds.haloTransform){
+          var v=bounds.vertices;
+          // Align the soft pool of light with the projected opening, including oblique views.
+          var ux=(v[1].x-v[0].x+v[2].x-v[3].x)*.5,uy=(v[1].y-v[0].y+v[2].y-v[3].y)*.5;
+          var vx=(v[0].x-v[3].x+v[1].x-v[2].x)*.5,vy=(v[0].y-v[3].y+v[1].y-v[2].y)*.5;
+          var w=Math.sqrt(ux*ux+uy*uy),h=Math.sqrt(vx*vx+vy*vy);
+          if(Math.min(w,h)<2)return;
+          var radius=Math.min(38,Math.min(w,h)*.44+4);
+          var sx=.62+radius/w,sy=.62+radius/h;
+          var cx=(v[0].x+v[1].x+v[2].x+v[3].x)*.25,cy=(v[0].y+v[1].y+v[2].y+v[3].y)*.25;
+          bounds.haloTransform=[ux*sx,uy*sx,vx*sy,vy*sy,cx,cy];
+        }
+        var room=pane.room||(pane.room=roomLight(pane.lightSeed));
+        ctx.save();
+        ctx.globalAlpha=alpha*.26*smoothstep((size-10)/14);
+        ctx.transform(...bounds.haloTransform);
+        ctx.fillStyle=roomHalo(room.halo);
+        ctx.fillRect(-1,-1,2,2);
+        ctx.restore();
       }
       function fillRoom(pane,projection,alpha){
         var room=pane.room||(pane.room=roomLight(pane.lightSeed));
@@ -1933,10 +1968,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.stroke();
         ctx.beginPath();ctx.moveTo(g[0].x,g[0].y);ctx.lineTo(g[1].x,g[1].y);
         ctx.lineWidth=(factory?1.15:.8)*compactLineScale;
-        // Reuse the sill stroke for reflected light. No blur or extra draw pass.
-        var bounce=pane.brightness*fade;
-        ctx.strokeStyle=bounce>.01?pane.room.reflection:'#ddd';
-        ctx.lineWidth+=bounce*.6*compactLineScale;
+        ctx.strokeStyle='#ddd';
         ctx.stroke();
         ctx.restore();
       }
@@ -2096,6 +2128,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if((detail||pane.brightness>0)&&windowVisible(points)){
                   var opacity=frameFade*smoothstep((amount-.4)/.6);
                   var mask=geometryData(points).partialVisibility?surfaceMask(points):null;
+                  if(!mask&&pane.brightness>0)drawRoomHalo(pane,bounds,opacity*pane.brightness,size);
                   if(mask){ctx.save();ctx.clip(mask);}
                   if(glass)drawGlazing(pane,bounds,opacity,building.final,gradient,glass,detail);
                   else{
