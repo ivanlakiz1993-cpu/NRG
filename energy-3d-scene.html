@@ -934,7 +934,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 }
                 windows.push({bands:frameless?[[panePoints[0],panePoints[1]],[panePoints[3],panePoints[2]]]:null,pier:pier,points:panePoints,row:row,col:col,style:windowStyle,frameStyle:frameStyle,frameInset:frameInset,
                   revealInset:inset,lineGlazing:lineGlazing,curtainWall:curtainWall,door:isDoor,
-                  warm:windowRandom(lightSeed)<.62,lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
+                  lightSeed:lightSeed,lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:towerLight??(building.final ? .05+windowRandom(lightSeed+8.7)*.35 : .02+windowRandom(lightSeed+8.7)*.18),
                   lightFade:towerLight===null?undefined:.36,
                   lightOn:building.variant===1?towerLight!==null:
@@ -960,7 +960,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 var lightSeed=building.seed*31+facadeRow*7.3+zoneIndex*1.9;
                 var panePoints=[[wx0,wy,wallZ],[wx1,wy,wallZ],[wx1,wy+wh,wallZ],[wx0,wy+wh,wallZ]];
                 windows.push({points:panePoints,row:facadeRow,col:zoneIndex,style:2,
-                  warm:windowRandom(lightSeed)<.62,lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
+                  lightSeed:lightSeed,lightOpacity:.52+windowRandom(lightSeed+3.1)*.4,
                   lightDelay:.05+windowRandom(lightSeed+8.7)*.35,lightOn:true,lightFlicker:false,lightOnset:-1});
               });
               var sections=[[leftX,-portalHalf,y0,Math.max(...tops)],[portalHalf,rightX,y0,Math.max(...tops)],[-portalHalf,portalHalf,portalHeight,Math.max(...tops)]];
@@ -1874,26 +1874,41 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var i=1;i<4;i++)ctx.lineTo(v[i].x,v[i].y);
         ctx.closePath();
       }
-      // The projection cache is invalidated on camera changes and resize.
-      // Keep the light inside the glass, with a bright ceiling and a dimmer lower edge.
-      function fillRoom(pane,projection,alpha){
-        var v=projection.vertices,warm=pane.warm;
-        var minSize=detailMode==="low"?24:9;
-        var simple=projection.bottom-projection.top<minSize||projection.right-projection.left<minSize;
-        if(!simple&&!projection.room){
-          var dx=(v[0].x+v[1].x-v[2].x-v[3].x)*.5;
-          var dy=(v[0].y+v[1].y-v[2].y-v[3].y)*.5;
-          var x=(v[2].x+v[3].x)*.5,y=(v[2].y+v[3].y)*.5;
-          var light=ctx.createLinearGradient(x,y,x+dx,y+dy);
-          light.addColorStop(0,warm?'#efb875':'#e6c6a0');
-          light.addColorStop(.17,warm?'#fff1c9':'#fff9e8');
-          light.addColorStop(.72,warm?'#ffcd87':'#ffdfb4');
-          light.addColorStop(1,warm?'#bc7946':'#b68c64');
-          projection.room=light;
+      // Build the light once per lit room. Coordinates are fractions of the pane,
+      // so the lamp stays in place as the camera moves or the viewport changes.
+      function roomLight(seed){
+        var warmth=windowRandom(seed),tone=mixColor([255,158,58],[255,236,198],warmth);
+        var peak=mixColor(tone,[255,249,226],.28+.43*windowRandom(seed+2));
+        var shadow=mixColor([160,78,25],[181,132,79],warmth);
+        var light=ctx.createRadialGradient(0,0,0,0,0,1);
+        // Sample a smooth falloff instead of placing horizontal bands across the glass.
+        for(var i=0;i<=12;i++){
+          var u=i/12;
+          light.addColorStop(u,rgb(mixColor(peak,shadow,smoothstep(u))));
         }
+        return {gradient:light,tint:rgb(tone),reflection:rgb(mixColor(tone,[255,246,225],.48)),
+          x:.18+.64*windowRandom(seed+5),y:.08+.34*windowRandom(seed+6),
+          spread:.62+.44*windowRandom(seed+7),reach:1.04+.48*windowRandom(seed+9)};
+      }
+      function fillRoom(pane,projection,alpha){
+        var room=pane.room||(pane.room=roomLight(pane.lightSeed));
+        var size=Math.min(projection.right-projection.left,projection.bottom-projection.top);
         ctx.globalAlpha=alpha;
-        ctx.fillStyle=simple?(warm?'#ffd496':'#ffe6c0'):projection.room;
-        ctx.fill();
+        if(size<(detailMode==="low"?24:9)){
+          ctx.fillStyle=room.tint;ctx.fill();return;
+        }
+        var v=projection.vertices;
+        if(!projection.lamp){
+          // Project both local axes and interpolate the source along the sloping edges.
+          var topX=v[3].x+(v[2].x-v[3].x)*room.x,topY=v[3].y+(v[2].y-v[3].y)*room.x;
+          var dx=v[0].x+(v[1].x-v[0].x)*room.x-topX,dy=v[0].y+(v[1].y-v[0].y)*room.x-topY;
+          projection.lamp=[(v[2].x-v[3].x)*room.spread,(v[2].y-v[3].y)*room.spread,
+            dx*room.reach,dy*room.reach,topX+dx*room.y,topY+dy*room.y];
+        }
+        ctx.save();
+        ctx.transform(...projection.lamp);
+        ctx.fillStyle=room.gradient;ctx.fill();
+        ctx.restore();
       }
       // Test visibility at the wall, then clip the deeper glass against the opening.
       function drawGlazing(pane,bounds,fade,factory,gradient,glass,detail){
@@ -1918,7 +1933,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.stroke();
         ctx.beginPath();ctx.moveTo(g[0].x,g[0].y);ctx.lineTo(g[1].x,g[1].y);
         ctx.lineWidth=(factory?1.15:.8)*compactLineScale;
-        ctx.strokeStyle='#ddd';ctx.stroke();
+        // Reuse the sill stroke for reflected light. No blur or extra draw pass.
+        var bounce=pane.brightness*fade;
+        ctx.strokeStyle=bounce>.01?pane.room.reflection:'#ddd';
+        ctx.lineWidth+=bounce*.6*compactLineScale;
+        ctx.stroke();
         ctx.restore();
       }
       function drawStreetscape(head){
