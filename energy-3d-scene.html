@@ -18,20 +18,21 @@
     .hero-controls, .hero-account { display: flex; align-items: center; height: 4.0625rem; padding: .9375rem; border: 1px solid #2a2a2a; border-radius: .9375rem; background: #12121233; }
     .hero-controls, .hero-account, .hero-menu-panel { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
     .hero-controls { flex: 1; justify-content: space-between; }
-    .hero-account { width: 4.0625rem; justify-content: center; overflow: hidden; font-size: 0; color: #fff; cursor: pointer; transition: color .4s ease-in-out, border-color .4s ease-in-out; }
-    .hero-account::before {
-      content: ''; width: 24.7322px; height: 26.5px; background: url('assets/consumer-account.svg') center no-repeat;
-      /* Keep the source outside the button and tint its visible silhouette. */
-      transform: translate(-5rem, -1px); filter: drop-shadow(5rem 0 0 currentColor);
-
+    .hero-account { width: 4.0625rem; display: grid; place-items: center; font-size: 0; cursor: pointer; }
+    .hero-account::before, .hero-account::after {
+      content: ''; grid-area: 1 / 1; width: 24.7322px; height: 26.5px;
+      transform: translateY(-1px); transition: opacity .4s ease-in-out;
     }
-    .hero-account:is(:hover, :focus-visible) { color: #76b72a; border-color: currentColor; }
+    .hero-account::before { background: url('assets/consumer-account.svg') center no-repeat; }
+    .hero-account::after { background: url('assets/consumer-account-hover.svg') center no-repeat; opacity: 0; }
+    .hero-account:is(:hover, :focus-visible)::before { opacity: 0; }
+    .hero-account:is(:hover, :focus-visible)::after { opacity: 1; }
     .hero-menu::after { content: ''; position: absolute; inset: -10px; }
     .hero-logo-link { display: block; flex: 0 0 100px; height: 33px; }
     .hero-logo { display: block; }
     .hero-menu { position: relative; display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 25px; padding: 0; border: 0; background: none; cursor: pointer; }
-    .hero-menu-dots { display: grid; grid-template-columns: repeat(3, 3px); grid-template-rows: repeat(3, 3px); gap: 3.4px; width: 16px; height: 16px; align-content: center; justify-content: center; transition: opacity .24s ease; }
-    .hero-menu-dots span { width: 3px; height: 3px; border-radius: 50%; background: #fff; }
+    .hero-menu-dots { display: grid; grid-template-columns: repeat(3, 5px); grid-template-rows: repeat(3, 5px); gap: 5px; align-content: center; justify-content: center; transition: opacity .24s ease; }
+    .hero-menu-dots span { width: 5px; height: 5px; border-radius: 50%; background: #fff; }
     .hero-menu-close { position: absolute; width: 25px; height: 25px; opacity: 0; transform: rotate(-90deg); transition: opacity .24s ease, transform .32s ease; }
     .hero-topbar.is-open .hero-menu-dots { opacity: 0; }
     .hero-topbar.is-open .hero-menu-close { opacity: 1; transform: rotate(0); }
@@ -104,7 +105,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      .hero-topbar, .hero-menu-dots, .hero-menu-close, .hero-menu-panel, .hero-account, .hero-menu-panel :is(a, span) { transition-duration: 0s; }
+      .hero-topbar, .hero-menu-dots, .hero-menu-close, .hero-menu-panel, .hero-account::before, .hero-account::after, .hero-menu-panel :is(a, span) { transition-duration: 0s; }
       .hero-intro-pending .hero-topbar, .hero-intro-pending .hero-title, .hero-intro-pending .hero-description, .hero-intro-pending .hero-contacts { opacity: 1; }
       .hero-intro-playing .hero-topbar, .hero-intro-playing .hero-title, .hero-intro-playing .hero-description, .hero-intro-playing .hero-contacts { animation: none; }
       .hero-intro-playing .hero-line-content { animation: none !important; }
