@@ -138,7 +138,7 @@
       </div>
       <a class="hero-account" data-site="account" aria-label="Личный кабинет">Личный кабинет</a>
       <nav class="hero-menu-panel" id="hero-menu-panel" aria-label="Меню сайта" aria-hidden="true" inert>
-        <div class="hero-menu-links"><span>Наши услуги</span><span>Преимущества</span><span>Наша команда</span><span>Контакты</span></div>
+        <div class="hero-menu-links"><a data-section="services">Наши услуги</a><a data-section="advantages">Преимущества</a><span>Наша команда</span><a data-section="contacts">Контакты</a></div>
         <div class="hero-menu-contacts"><a data-site="phone">Телефон</a><a data-site="email">Эл. почта</a></div>
       </nav>
     </header>
@@ -171,7 +171,7 @@
     </section>
     <footer class="contact-footer">
       <nav aria-label="Навигация в подвале">
-        <span>Услуги</span><span>Преимущества</span><span>Наши клиенты</span><a href="#contacts">Наши контакты</a>
+        <a data-section="services">Услуги</a><a data-section="advantages">Преимущества</a><a data-section="clients">Наши клиенты</a><a data-section="contacts">Наши контакты</a>
       </nav>
       <div class="footer-details">
         <section>
@@ -183,8 +183,8 @@
           <h3>Наши соцсети</h3>
           <div class="social-links">
             <a data-social="max" aria-label="MAX"></a>
-            <a data-social="telegram"><img src="assets/contact-telegram.svg" alt="Telegram"></a>
-            <a data-social="vk"><img src="assets/contact-vk.svg" alt="ВКонтакте"></a>
+            <a data-social="telegram" aria-label="Telegram"></a>
+            <a data-social="vk" aria-label="ВКонтакте"></a>
           </div>
         </section>
       </div>
@@ -207,6 +207,9 @@
         heroMenuPanel.inert=!open;
       }
       heroMenuToggle.addEventListener('click',function(){setHeroMenuOpen(!heroTopbar.classList.contains('is-open'));});
+      heroMenuPanel.addEventListener('click',function(event){
+        if(event.target.closest('a[href]'))setHeroMenuOpen(false);
+      });
       document.addEventListener('keydown',function(event){if(event.key==='Escape'&&heroTopbar.classList.contains('is-open')){setHeroMenuOpen(false);heroMenuToggle.focus();}});
       var heroTitle=document.getElementById('hero-title');
       var heroDescription=document.querySelector('.hero-description');
@@ -2923,7 +2926,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function mapLayout(){
         if(desktopContacts.matches){
           var unit=width/1920;
-          return {x:229.238*unit,y:81*unit,w:1462.015*unit,h:908.378*unit,scale:1462.015*unit/1177};
+          return {x:229.238*unit,y:63*unit,w:1462.015*unit,h:908.378*unit,scale:1462.015*unit/1177};
         }
         var w=Math.min(width*.98,height*.96*1177/731.722),h=w*731.722/1177;
         return {x:(width-w)*.5,y:(height-h)*.5,w:w,h:h,scale:w/1177};
@@ -2978,6 +2981,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var index=1;index<points.length;index++)ctx.lineTo(points[index][0],points[index][1]);
         ctx.stroke();ctx.restore();
       }
+      var highlightedRegion=null;
+      contactFinale.addEventListener('regionchange',function(event){
+        var region=mapCountries.find(country=>country.id===event.detail)||null;
+        if(highlightedRegion===region)return;
+        highlightedRegion=region;
+        if(mapBurnProgress===1)draw();
+      });
       function drawMapContours(state,layout){
         if(!mapLoaded||state.power<=0)return;
         var gray=desktopContacts.matches;
@@ -2990,7 +3000,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
-          ctx.lineWidth=gray?.35:Math.max(.52,.46/scale)*compactLineScale;ctx.globalAlpha=gray?1:.9;
+          ctx.lineWidth=gray ? .35 : Math.max(.52,.46/scale)*compactLineScale;ctx.globalAlpha=gray?1:.9;
           lane.parts.forEach(function(part,partIndex){
             // Keep the northern islands the same violet as their mainland region.
             var colorLane=part.id==='RU-SA'?1:index,color=gray?[153,153,153]:mixColor(wireColors[colorLane],[220,246,255],.35);
@@ -3013,6 +3023,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             }
           });
         });
+        if(gray&&highlightedRegion&&state.power===1){
+          ctx.strokeStyle='#76b72a';
+          ctx.lineWidth=1.6/scale;
+          ctx.stroke(highlightedRegion.path);
+        }
         ctx.restore();
         if(state.power===1&&!gray){
           prepareMapLayers(layout);
@@ -3158,7 +3173,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var maxScroll=Math.max(1,flight.offsetHeight-innerHeight);
         var introOffset=introStartTime>0&&introScrollDistance>0?
           introScrollDistance*(introProgress<1?introProgress:1):0;
-        var desiredY=scrollY+introBaseOffset+introOffset;
+        // Consume the intro advance during travel so the map and footer meet at the same scroll position.
+        var advance=introBaseOffset+introOffset;
+        if(desktopContacts.matches)advance*=1-smoothstep(scrollY/maxScroll);
+        var desiredY=scrollY+advance;
         target=Math.min(1,Math.max(0,desiredY/maxScroll));
         if(desiredY>=maxScroll-2)target=1;
       }
