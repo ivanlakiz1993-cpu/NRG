@@ -8,7 +8,7 @@
   <script>document.documentElement.classList.add('hero-intro-pending');</script>
   <style>
     @font-face { font-family: Bowler; src: url('assets/BOWLER.otf') format('opentype'); font-display: swap; }
-    @font-face { font-family: 'Roboto Mono'; src: url('assets/RobotoMono.ttf') format('truetype'); font-display: swap; }
+    @font-face { font-family: 'Roboto Mono'; src: url('assets/RobotoMono.ttf') format('truetype'); font-weight: 100 700; font-display: swap; }
     * { box-sizing: border-box; }
     html, body { margin: 0; min-height: 100%; background: #000000; }
     html { scrollbar-color: #777777 #000000; }
@@ -115,6 +115,8 @@
     }
   </style>
   <script defer src="site-data.js"></script>
+  <link rel="stylesheet" href="assets/contacts.css">
+  <script defer src="assets/contacts.js"></script>
   <script defer src="assets/site-fields.js"></script>
 </head>
 <body>
@@ -137,7 +139,7 @@
       <a class="hero-account" data-site="account" aria-label="Личный кабинет">Личный кабинет</a>
       <nav class="hero-menu-panel" id="hero-menu-panel" aria-label="Меню сайта" aria-hidden="true" inert>
         <div class="hero-menu-links"><span>Наши услуги</span><span>Преимущества</span><span>Наша команда</span><span>Контакты</span></div>
-        <div class="hero-menu-contacts"><a data-site="phone" data-placeholder="8(800)-234-10-64">Телефон</a><a data-site="email" data-placeholder="info@sc.energy">Эл. почта</a></div>
+        <div class="hero-menu-contacts"><a data-site="phone">Телефон</a><a data-site="email">Эл. почта</a></div>
       </nav>
     </header>
   <section class="hero" aria-labelledby="hero-title">
@@ -149,9 +151,50 @@
     </div>
   </section>
   </main>
+  <div class="contact-finale">
+    <section id="contacts" aria-labelledby="contacts-title">
+      <div class="russia-map" aria-hidden="true"></div>
+      <h2 id="contacts-title">Наши контакты</h2>
+      <div class="contact-columns">
+        <section>
+          <h3>География деятельности</h3>
+          <div class="city-scroll">
+            <input type="range" min="0" max="1000" value="0" aria-label="Прокрутка списка городов" aria-controls="cities" aria-orientation="vertical">
+            <ul id="cities"></ul>
+          </div>
+        </section>
+        <section class="offices">
+          <h3>Наши представительства</h3>
+          <div class="office-list"></div>
+        </section>
+      </div>
+    </section>
+    <footer class="contact-footer">
+      <nav aria-label="Навигация в подвале">
+        <span>Услуги</span><span>Преимущества</span><span>Наши клиенты</span><a href="#contacts">Наши контакты</a>
+      </nav>
+      <div class="footer-details">
+        <section>
+          <h3>Наши контакты</h3>
+          <small>Наша почта</small><a data-site="email"></a>
+          <small>Наш телефон</small><a data-site="phone"></a>
+        </section>
+        <section>
+          <h3>Наши соцсети</h3>
+          <div class="social-links">
+            <a data-social="max" aria-label="MAX"></a>
+            <a data-social="telegram"><img src="assets/contact-telegram.svg" alt="Telegram"></a>
+            <a data-social="vk"><img src="assets/contact-vk.svg" alt="ВКонтакте"></a>
+          </div>
+        </section>
+      </div>
+    </footer>
+  </div>
   <script>
     (function () {
       var heroTopbar=document.querySelector('.hero-topbar');
+      var flight=document.querySelector('.flight');
+      var contactFinale=document.querySelector('.contact-finale');
       var heroMenuToggle=document.getElementById('hero-menu-toggle');
       var heroMenuPanel=document.getElementById('hero-menu-panel');
       function setHeroMenuOpen(open){
@@ -2501,7 +2544,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       function buildRibbon(i,lane){
         var introLocked=showLoaderAtStart&&!sceneManuallyScrolled;
         if(introLocked&&!introRibbonRange){
-          var start=ribbonStart(i),maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+          var start=ribbonStart(i),maxScroll=Math.max(1,flight.offsetHeight-innerHeight);
           var introRouteDistance=innerHeight*.45/maxScroll*(journeyEnd-sceneStart);
           introRibbonRange={start:Math.floor(start/.65)*.65,end:Math.min(routeEnd,i+introRouteDistance+12)};
         }
@@ -2877,6 +2920,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         };
       }
       function mapLayout(){
+        if(matchMedia('(min-width: 1025px)').matches){
+          var unit=width/1920;
+          return {x:229.238*unit,y:81*unit,w:1462.015*unit,h:908.378*unit,scale:1462.015*unit/1177};
+        }
         var w=Math.min(width*.98,height*.96*1177/731.722),h=w*731.722/1177;
         return {x:(width-w)*.5,y:(height-h)*.5,w:w,h:h,scale:w/1177};
       }
@@ -3002,6 +3049,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         camera(i);
         prepareView();
         advanceMapBurn(journeyIndex,performance.now());
+        contactFinale.classList.toggle('is-ready',mapBurnProgress>=1);
         var finale=mapFinaleState(journeyIndex);
         drawBackground();
         if(finale.darkness<1){
@@ -3088,7 +3136,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         else lastTick=0;
       }
       function updateSceneTarget(){
-        var maxScroll=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+        var maxScroll=Math.max(1,flight.offsetHeight-innerHeight);
         var introOffset=introStartTime>0&&introScrollDistance>0?
           introScrollDistance*(introProgress<1?introProgress:1):0;
         var desiredY=scrollY+introBaseOffset+introOffset;
