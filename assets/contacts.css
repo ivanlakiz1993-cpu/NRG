@@ -14,11 +14,6 @@
   /* The end of the camera path is the scroll limit until the user continues. */
   .contact-finale:not(.footer-open) { height: 100svh; overflow: clip; }
   .contact-finale:not(.footer-open) .contact-footer { display: none; }
-  .flight:has(+ .contact-finale.footer-open) .screen { overflow: visible; }
-  .contact-finale:not(.is-ready) :is(h2,.contact-columns,.contact-footer,.russia-map i) {
-    visibility: hidden;
-    opacity: 0;
-  }
   .contact-finale a { color: inherit; text-decoration: none; }
   .contact-finale a, #cities li { transition: color .4s ease-in-out; }
   .contact-finale a:is(:hover,:focus-visible), #cities li:hover { color: #76b72a; }
@@ -29,7 +24,15 @@
     letter-spacing: .02em;
     padding-inline: calc(100 * var(--u));
   }
-  #contacts { position: relative; isolation: isolate; height: calc(1037 * var(--u)); padding-top: calc(145 * var(--u)); }
+  #contacts {
+    --u: min(100cqw / 1920, 100svh / 1037);
+    position: relative;
+    isolation: isolate;
+    width: calc(1920 * var(--u));
+    margin-inline: auto;
+    height: calc(1037 * var(--u));
+    padding-top: calc(145 * var(--u));
+  }
   #contacts h2 { font-size: calc(64 * var(--u)); line-height: .9; }
   #contacts h3 { font-size: calc(32 * var(--u)); line-height: calc(29 * var(--u)); margin-bottom: calc(30 * var(--u)); }
   .russia-map {
@@ -177,8 +180,8 @@
   .contact-finale a, #cities li { transition: none; }
 }
 @media (min-width: 1025px) and (prefers-reduced-motion: no-preference) {
-  .contact-finale.is-ready :is(h2,.contact-columns,.contact-footer,.russia-map i) { transition: opacity .45s ease; }
-  .is-ready .office-dot::after, .is-ready .office-dot::before {
+  .contact-finale.has-map #contacts { animation: reveal-contacts .35s ease-out; }
+  .has-map .office-dot::after, .has-map .office-dot::before {
     content: "";
     position: absolute;
     inset: 0;
@@ -188,6 +191,7 @@
   }
   .is-ready .office-dot::after { animation-delay: -1.2s; }
 }
+@keyframes reveal-contacts { from { opacity: 0; } to { opacity: 1; } }
 @keyframes office-wave {
   from { transform: scale(1); opacity: .85; }
   to { transform: scale(2.35); opacity: 0; }

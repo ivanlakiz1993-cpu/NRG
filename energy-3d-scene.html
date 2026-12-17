@@ -115,7 +115,7 @@
     }
   </style>
   <script defer src="site-data.js?v=8fe6f98"></script>
-  <link rel="stylesheet" href="assets/contacts.css?v=contact-stop-1">
+  <link rel="stylesheet" href="assets/contacts.css?v=contact-stop-2">
   <script defer src="assets/contacts.js?v=8fe6f98"></script>
   <script defer src="assets/site-fields.js?v=8fe6f98"></script>
 </head>
@@ -2934,8 +2934,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function mapLayout(){
         if(desktopContacts.matches){
-          var unit=width/1920;
-          return {x:229.238*unit,y:63*unit,w:1462.015*unit,h:908.378*unit,scale:1462.015*unit/1177};
+          var unit=Math.min(width/1920,height/1037);
+          return {x:width/2-(960-229.238)*unit,y:63*unit,w:1462.015*unit,h:908.378*unit,scale:1462.015*unit/1177};
         }
         var w=Math.min(width*.98,height*.96*1177/731.722),h=w*731.722/1177;
         return {x:(width-w)*.5,y:(height-h)*.5,w:w,h:h,scale:w/1177};
@@ -3009,10 +3009,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
-          ctx.lineWidth=gray ? .35 : Math.max(.52,.46/scale)*compactLineScale;ctx.globalAlpha=gray?1:.9;
+          ctx.lineWidth=gray ? .75/scale : Math.max(.52,.46/scale)*compactLineScale;ctx.globalAlpha=gray?1:.9;
           lane.parts.forEach(function(part,partIndex){
             // Keep the northern islands the same violet as their mainland region.
-            var colorLane=part.id==='RU-SA'?1:index,color=gray?[153,153,153]:mixColor(wireColors[colorLane],[220,246,255],.35);
+            var colorLane=part.id==='RU-SA'?1:index,color=gray?[204,204,204]:mixColor(wireColors[colorLane],[220,246,255],.35);
             ctx.strokeStyle=rgb(color);
             // Every region starts together; closed contours grow in both directions.
             var amount=part.length*state.power,from=part.closed?part.entry-amount*.5:0;
@@ -3080,7 +3080,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           footerEffort=0;
           contactFinale.classList.remove('footer-open');
         }else if(footerReadyAt===Infinity){
-          footerReadyAt=now+(reduceMotion?0:450);
+          footerReadyAt=now+(reduceMotion?0:250);
         }
       }
       function canContinue(event){
@@ -3118,17 +3118,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         updateContactStop(performance.now());
         contactFinale.classList.toggle('has-map',mapBurnProgress>0);
         contactFinale.classList.toggle('is-ready',mapBurnProgress>=1);
-        // Keep the entire map on the original scene canvas on short desktops.
-        var sceneHeight=desktopContacts.matches&&mapBurnProgress>0?Math.max(height,width*1036/1920):height;
-        if(canvas.height!==Math.round(sceneHeight*dpr)){
-          canvas.height=Math.round(sceneHeight*dpr);
-          ctx.setTransform(dpr,0,0,dpr,0,0);
-          ctx.imageSmoothingQuality='high';
-        }
-        canvas.style.height=sceneHeight>height?sceneHeight+'px':'';
-        if(sceneHeight>height){
-          ctx.fillStyle='#000';ctx.fillRect(0,height-1,width,sceneHeight-height+1);
-        }
         var finale=mapFinaleState(journeyIndex);
         drawBackground();
         if(finale.darkness<1){
