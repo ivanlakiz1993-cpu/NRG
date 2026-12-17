@@ -11,9 +11,6 @@
     font: 400 1rem/1.2 'Roboto Mono', monospace;
   }
   .contact-finale.has-map { visibility: visible; }
-  /* The end of the camera path is the scroll limit until the user continues. */
-  .contact-finale:not(.footer-open) { height: 100svh; overflow: clip; }
-  .contact-finale:not(.footer-open) .contact-footer { display: none; }
   .contact-finale a { color: inherit; text-decoration: none; }
   .contact-finale a, #cities li { transition: color .4s ease-in-out; }
   .contact-finale a:is(:hover,:focus-visible), #cities li:hover { color: #76b72a; }
