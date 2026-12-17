@@ -11,6 +11,8 @@
     font: 400 1rem/1.2 'Roboto Mono', monospace;
   }
   .contact-finale.has-map { visibility: visible; }
+  /* Keep the footer laid out, but cap the native scroll range during the reveal. */
+  .contact-finale:not(.is-ready) { height: 100svh; overflow: clip; }
   .contact-finale a { color: inherit; text-decoration: none; }
   .contact-finale a, #cities li { transition: color .4s ease-in-out; }
   .contact-finale a:is(:hover,:focus-visible), #cities li:hover { color: #76b72a; }

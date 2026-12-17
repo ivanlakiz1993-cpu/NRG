@@ -115,7 +115,7 @@
     }
   </style>
   <script defer src="site-data.js?v=8fe6f98"></script>
-  <link rel="stylesheet" href="assets/contacts.css?v=contact-stop-3">
+  <link rel="stylesheet" href="assets/contacts.css?v=contact-stop-4">
   <script defer src="assets/contacts.js?v=8fe6f98"></script>
   <script defer src="assets/site-fields.js?v=8fe6f98"></script>
 </head>
@@ -3086,8 +3086,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           contactReadyAt=now+500;
         }
       }
-      // Stop an incoming wheel gesture exactly at contacts, from either direction.
-      // The footer stays in normal flow; leaving towards the dam requires more effort.
+      // Only intercept the approach from below. Forward motion is always native.
       window.addEventListener('wheel',function(event){
         if(!desktopContacts.matches||event.ctrlKey||!event.deltaY||event.defaultPrevented||
            event.target.closest?.('.city-scroll, .hero-menu-panel'))return;
@@ -3097,21 +3096,21 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var now=performance.now();
         if(Math.abs(distance)>1){
           wheelEffort=0;
-          if(delta*distance>0&&Math.abs(delta)>=Math.abs(distance)){
+          if(distance<0&&delta<=distance){
             event.preventDefault();
             window.scrollTo(0,stop);
           }
           return;
         }
-        event.preventDefault();
-        if(now<contactReadyAt)return;
+        if(now<contactReadyAt){
+          event.preventDefault();
+          return;
+        }
         if(now-lastWheelAt>750||delta*wheelEffort<0)wheelEffort=0;
         lastWheelAt=now;
         wheelEffort+=Math.sign(delta)*Math.min(Math.abs(delta),120);
-        if(wheelEffort>=240||wheelEffort<=-480){
-          wheelEffort=0;
-          window.scrollBy(0,Math.sign(delta)*Math.min(120,Math.max(32,Math.abs(delta))));
-        }
+        if(wheelEffort<240&&wheelEffort>-480)event.preventDefault();
+        else wheelEffort=0;
       },{passive:false});
       function draw(){
         var journeyIndex=sceneStart+scrollProgress*(journeyEnd-sceneStart);
@@ -3220,11 +3219,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(desiredY>=maxScroll-2)target=1;
       }
       function update(){
-        // Also contain momentum, touch and keyboard overshoot during the reveal.
-        if(desktopContacts.matches&&performance.now()<contactReadyAt){
-          var contactTop=flight.offsetHeight-innerHeight;
-          if(scrollY>contactTop+1)window.scrollTo(0,contactTop);
-        }
         if(introStartTime>0&&introProgress<1&&Math.abs(scrollY-introStartScrollY)>2){
           introBaseOffset+=introScrollDistance*introProgress;
           introScrollDistance=0;introProgress=1;sceneManuallyScrolled=true;
