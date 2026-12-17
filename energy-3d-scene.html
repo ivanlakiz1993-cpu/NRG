@@ -2900,7 +2900,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       function advanceMapBurn(index,now){
         // Contact starts one short automatic reveal; no extra scrolling is needed.
-        var desired=mapStarted(index)?1:0;
+        var desired=mapStarted(index)&&(!desktopContacts.matches||target>=sceneProgressAt(journeyEnd-1))?1:0;
         var elapsed=mapBurnLastTime?Math.max(0,Math.min(.1,(now-mapBurnLastTime)/1000)):0;
         mapBurnLastTime=now;
         // Keep the finished contours intact as the camera descends behind them.
@@ -3109,17 +3109,17 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           }
           return;
         }
-        if(now<contactReadyAt){
+        if(delta>0&&now<contactReadyAt){
           event.preventDefault();
           return;
         }
         if(now-lastWheelAt>750||delta*wheelEffort<0)wheelEffort=0;
         lastWheelAt=now;
         wheelEffort+=Math.sign(delta)*Math.min(Math.abs(delta),120);
-        if(wheelEffort<=-360){
+        if(delta<0&&(now<contactReadyAt||wheelEffort<=-180)){
           event.preventDefault();
           wheelEffort=0;
-          window.scrollTo({top:stop-100,behavior:reduceMotion?'instant':'smooth'});
+          window.scrollTo({top:stop-72,behavior:reduceMotion?'instant':'smooth'});
         }else if(wheelEffort<240)event.preventDefault();
         else wheelEffort=0;
       },{passive:false});
@@ -3160,7 +3160,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }else{
           drawInnerCurrent(ribbons,time);drawCrossingSparks(ribbons,time);
         }
-        if(finale.handoff>0&&finale.power>0){
+        if(finale.power>0){
           drawMapContours(finale,layout);
         }
       }
@@ -3179,6 +3179,23 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         update();
       }
       window.addEventListener("scene-loader-finished",startSceneIntro,{once:true});
+      document.querySelector('.hero-logo-link').addEventListener('click',function(event){
+        if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+        event.preventDefault();
+        setHeroMenuOpen(false);
+        window.scrollTo({top:0,behavior:'instant'});
+        if(location.hash!=='#top')history.replaceState(history.state,'','#top');
+        // Paint the settled opening view before the browser presents the jump to #top.
+        introProgress=1;
+        introBaseOffset=0;
+        introScrollDistance=innerHeight*.45;
+        sceneManuallyScrolled=true;
+        mapBurnProgress=mapVisibility=mapOpacity=mapBurnLastTime=0;
+        updateSceneTarget();
+        scrollProgress=target;
+        draw();
+        update();
+      });
       function tick(timestamp){
         raf=0;if(document.hidden){lastTick=0;return;}
         var elapsed=lastTick?Math.min(100,timestamp-lastTick):1000/60;lastTick=timestamp;
