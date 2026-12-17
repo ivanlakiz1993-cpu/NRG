@@ -11,7 +11,10 @@
     font: 400 1rem/1.2 'Roboto Mono', monospace;
   }
   .contact-finale.has-map { visibility: visible; }
-  .flight:has(+ .contact-finale.has-map) .screen { overflow: visible; }
+  /* The end of the camera path is the scroll limit until the user continues. */
+  .contact-finale:not(.footer-open) { height: 100svh; overflow: clip; }
+  .contact-finale:not(.footer-open) .contact-footer { display: none; }
+  .flight:has(+ .contact-finale.footer-open) .screen { overflow: visible; }
   .contact-finale:not(.is-ready) :is(h2,.contact-columns,.contact-footer,.russia-map i) {
     visibility: hidden;
     opacity: 0;
@@ -136,16 +139,24 @@
   .contact-footer {
     display: flex;
     justify-content: space-between;
-    margin-top: calc(170 * var(--u));
+    margin-top: max(calc(170 * var(--u)), 100svh - 1037 * var(--u));
     padding-block: calc(30 * var(--u));
     min-height: calc(247 * var(--u));
     background: #040404;
     font-size: max(.875rem, calc(18 * var(--u)));
     font-weight: 400;
   }
-  .contact-footer nav { display: flex; flex-direction: column; gap: calc(10 * var(--u)); width: max(9rem, calc(221 * var(--u))); }
-  .contact-footer nav > * { min-height: calc(23 * var(--u)); border-bottom: 1px solid #565656; }
-  .contact-footer nav > :nth-child(3) { width: 92.76%; }
+  .contact-footer nav {
+    display: flex;
+    flex-direction: column;
+    gap: .625rem;
+    width: 13.8125rem;
+    font: 400 1.125rem/1.2 'Roboto Mono', monospace;
+    font-synthesis: none;
+    text-rendering: geometricPrecision;
+    letter-spacing: .02em;
+  }
+  .contact-footer nav > a { min-height: 1.4375rem; border-bottom: 1px solid #565656; }
   .contact-footer a { cursor: pointer; }
   .footer-details { display: grid; grid-template-columns: calc(326.65 * var(--u)) auto; gap: calc(23 * var(--u)); }
   .contact-footer h3 { font-size: max(1rem, calc(22 * var(--u))); margin-bottom: calc(30 * var(--u)); }

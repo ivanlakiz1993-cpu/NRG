@@ -115,7 +115,7 @@
     }
   </style>
   <script defer src="site-data.js?v=8fe6f98"></script>
-  <link rel="stylesheet" href="assets/contacts.css?v=8fe6f98">
+  <link rel="stylesheet" href="assets/contacts.css?v=contact-stop-1">
   <script defer src="assets/contacts.js?v=8fe6f98"></script>
   <script defer src="assets/site-fields.js?v=8fe6f98"></script>
 </head>
@@ -475,7 +475,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var routeEnd=route.length-1,mapWorldClearIndex=mapRiseEnd+40,mapEntryIndex=mapWorldClearIndex+2,journeyEnd=mapEntryIndex+1;
       // End scrolling at contact; the map reveal finishes on its own timer.
       // Scale the page by the same ratio to preserve the earlier travel speed.
-      document.documentElement.style.setProperty('--journey-span',(journeyEnd-sceneStart)/(routeEnd+480-sceneStart));
+      function setJourneyLength(){
+        journeyEnd=desktopContacts.matches ? mapRiseEnd+32 : mapEntryIndex+1;
+        document.documentElement.style.setProperty('--journey-span',(journeyEnd-sceneStart)/(routeEnd+480-sceneStart));
+      }
+      setJourneyLength();
+      desktopContacts.addEventListener('change',setJourneyLength);
       function sceneProgressAt(index){return (index-sceneStart)/(journeyEnd-sceneStart);}
       var routeDistances=[0];
       for(var distanceIndex=1;distanceIndex<route.length;distanceIndex++){
@@ -2884,9 +2889,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           return {parts:ordered,length:total};
         });
       }
+      function mapStarted(index){
+        // Begin tracing while the dam clears the frame, before the background goes black.
+        return index>journeyEnd-1;
+      }
       function advanceMapBurn(index,now){
         // Contact starts one short automatic reveal; no extra scrolling is needed.
-        var desired=index>mapEntryIndex?1:0;
+        var desired=mapStarted(index)?1:0;
         var elapsed=mapBurnLastTime?Math.max(0,Math.min(.1,(now-mapBurnLastTime)/1000)):0;
         mapBurnLastTime=now;
         if(reduceMotion||desired<mapBurnProgress)mapBurnProgress=desired;
@@ -2912,13 +2921,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }));
       }
       function mapFinaleState(index){
-        var power=index>mapEntryIndex?mapBurnProgress:0;
+        var power=mapStarted(index)?mapBurnProgress:0;
         return {
           reveal:power>0?1:0,
           // Settle the bundle during the lift, before the map can appear.
           // Contact must not reposition or extend the cable tips.
           handoff:smoothstep((index-mapRiseEnd)/(mapWorldClearIndex-mapRiseEnd)),
-          darkness:smoothstep((index-mapWorldClearIndex+8)/8),
+          darkness:desktopContacts.matches ? smoothstep(power/.16) : smoothstep((index-mapWorldClearIndex+8)/8),
           absorb:smoothstep(power/.18),
           power:power
         };
@@ -3064,6 +3073,41 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         ctx.restore();
       }
+      var footerReadyAt=Infinity,footerEffort=0,lastWheelAt=0;
+      function updateContactStop(now){
+        if(!desktopContacts.matches||mapBurnProgress<1){
+          footerReadyAt=Infinity;
+          footerEffort=0;
+          contactFinale.classList.remove('footer-open');
+        }else if(footerReadyAt===Infinity){
+          footerReadyAt=now+(reduceMotion?0:450);
+        }
+      }
+      function canContinue(event){
+        return desktopContacts.matches && performance.now()>=footerReadyAt &&
+          !contactFinale.classList.contains('footer-open') &&
+          scrollY>=flight.offsetHeight-innerHeight-2 &&
+          !event.defaultPrevented && !event.target.closest?.('.city-scroll, .hero-menu-panel');
+      }
+      // Discard the incoming fling. Count only downward input after contacts have faded in.
+      window.addEventListener('wheel',function(event){
+        if(event.ctrlKey||!event.deltaY)return;
+        var now=performance.now();
+        if(!canContinue(event)||event.deltaY<0){footerEffort=0;return;}
+        if(now-lastWheelAt>650)footerEffort=0;
+        lastWheelAt=now;
+        var pixels=event.deltaY*(event.deltaMode===1?32:event.deltaMode===2?innerHeight:1);
+        footerEffort+=Math.min(pixels,120);
+        if(footerEffort>=240)contactFinale.classList.add('footer-open');
+      },{passive:true});
+      window.addEventListener('keydown',function(event){
+        if(['ArrowDown','PageDown','End',' ','Tab'].includes(event.key)&&!event.shiftKey&&canContinue(event)){
+          contactFinale.classList.add('footer-open');
+        }
+      });
+      window.addEventListener('touchstart',function(event){
+        if(canContinue(event))contactFinale.classList.add('footer-open');
+      },{passive:true});
       function draw(){
         var journeyIndex=sceneStart+scrollProgress*(journeyEnd-sceneStart);
         const i=Math.min(routeEnd,journeyIndex),head=at(i);
@@ -3071,6 +3115,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         camera(i);
         prepareView();
         advanceMapBurn(journeyIndex,performance.now());
+        updateContactStop(performance.now());
         contactFinale.classList.toggle('has-map',mapBurnProgress>0);
         contactFinale.classList.toggle('is-ready',mapBurnProgress>=1);
         // Keep the entire map on the original scene canvas on short desktops.
@@ -3165,7 +3210,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             }
           }
         }
-        var inMap=sceneStart+scrollProgress*(journeyEnd-sceneStart)>mapEntryIndex;
+        var inMap=mapStarted(sceneStart+scrollProgress*(journeyEnd-sceneStart));
         if((introStartTime>0&&introProgress<1)||target!==scrollProgress||(!reduceMotion&&timestamp<settleUntil)||(!reduceMotion&&inMap&&mapBurnProgress<1))raf=requestAnimationFrame(tick);
         else lastTick=0;
       }
