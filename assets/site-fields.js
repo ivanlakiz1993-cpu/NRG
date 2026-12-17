@@ -19,7 +19,7 @@
   document.querySelectorAll("a[data-site]").forEach(link => {
     const key = link.dataset.site;
     const entry = links[key];
-    link.textContent = entry?.[0] || ({phone: "+7 (XXX) XXX-XX-XX", email: "info@пример.рф", account: "Личный кабинет"})[key];
+    link.textContent = entry?.[0] || link.dataset.placeholder || ({phone: "+7 (XXX) XXX-XX-XX", email: "info@пример.рф", account: "Личный кабинет"})[key];
     if (entry) link.href = entry[1];
     else link.removeAttribute("href");
   });
