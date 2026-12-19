@@ -99,7 +99,6 @@
     line-height: calc(22 * var(--u));
   }
   #cities li { position: relative; padding-left: calc(20 * var(--u)); }
-  #cities li:nth-child(n+19) { font-size: calc(24 * var(--u)); line-height: calc(26 * var(--u)); letter-spacing: normal; }
   #cities li::before {
     content: "";
     position: absolute;

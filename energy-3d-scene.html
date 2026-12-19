@@ -115,7 +115,7 @@
     }
   </style>
   <script defer src="site-data.js?v=8fe6f98"></script>
-  <link rel="stylesheet" href="assets/contacts.css?v=contact-stop-5">
+  <link rel="stylesheet" href="assets/contacts.css?v=cities-18">
   <script defer src="assets/contacts.js?v=8fe6f98"></script>
   <script defer src="assets/site-fields.js?v=8fe6f98"></script>
 </head>
@@ -3013,8 +3013,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       });
       function drawMapContours(state,layout){
         if(!mapLoaded||state.power<=0)return;
-        var gray=desktopContacts.matches;
-        if(gray&&!mapBurnLanes.length){
+        var desktop=desktopContacts.matches;
+        if(desktop&&!mapBurnLanes.length){
           ctx.save();ctx.globalAlpha=.6*state.power*mapOpacity;
           ctx.drawImage(mapImage,layout.x,layout.y,layout.w,layout.h);
           ctx.restore();return;
@@ -3023,10 +3023,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
-          ctx.lineWidth=gray ? .75/scale : Math.max(.52,.46/scale)*compactLineScale;ctx.globalAlpha=gray?mapOpacity:.9;
+          ctx.lineWidth=desktop ? .75/scale : Math.max(.52,.46/scale)*compactLineScale;
+          ctx.globalAlpha=.9*mapOpacity;
           lane.parts.forEach(function(part,partIndex){
-            // Keep the northern islands the same violet as their mainland region.
-            var colorLane=part.id==='RU-SA'?1:index,color=gray?[204,204,204]:mixColor(wireColors[colorLane],[220,246,255],.35);
+            // Keep the northern islands the same blue as their mainland region.
+            var colorLane=part.id==='RU-SA'?1:index,color=mixColor(wireColors[colorLane],[220,246,255],.35);
             ctx.strokeStyle=rgb(color);
             // Every region starts together; closed contours grow in both directions.
             var amount=part.length*state.power,from=part.closed?part.entry-amount*.5:0;
@@ -3046,18 +3047,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             }
           });
         });
-        if(gray&&highlightedRegion&&state.power===1){
+        if(desktop&&highlightedRegion&&state.power===1){
+          ctx.globalAlpha=mapOpacity;
           ctx.strokeStyle='#76b72a';
           ctx.lineWidth=1.6/scale;
           ctx.stroke(highlightedRegion.path);
         }
         ctx.restore();
-        if(state.power===1&&!gray){
+        if(state.power===1){
           prepareMapLayers(layout);
-          ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.17;
+          ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.17*mapOpacity;
           ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
           ctx.drawImage(mapBloomLayer||mapPoweredLayer,layout.x,layout.y,layout.w,layout.h);
-          mapRegionImages.forEach(function(region){if(region.layer){ctx.globalAlpha=.65;ctx.drawImage(region.layer,layout.x,layout.y,layout.w,layout.h);}});
+          mapRegionImages.forEach(function(region){if(region.layer){ctx.globalAlpha=.65*mapOpacity;ctx.drawImage(region.layer,layout.x,layout.y,layout.w,layout.h);}});
           ctx.restore();
         }
       }
@@ -3073,7 +3075,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         // The caller is in SVG space; draw sparks in CSS pixels for stable sizing.
         ctx.save();ctx.translate(-layout.x/scale,-layout.y/scale);ctx.scale(1/scale,1/scale);
         ctx.globalCompositeOperation='lighter';ctx.setLineDash([]);ctx.lineCap='round';
-        var color=desktopContacts.matches?[218,218,218]:mixColor(wireColors[colorLane],[255,242,208],.55);
+        var color=mixColor(wireColors[colorLane],[255,242,208],.55);
         var glow=crossingSparkSprite(color);
         ctx.drawImage(glow,Math.round(head[0]-16),Math.round(head[1]-16),32,32);
         ctx.fillStyle=desktopContacts.matches?'#fff':'#fff7df';
