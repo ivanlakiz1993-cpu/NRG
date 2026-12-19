@@ -2865,7 +2865,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var use=group.querySelector('use'),href=use&&(use.getAttribute('href')||use.getAttributeNS('http://www.w3.org/1999/xlink','href'));
           var source=href&&mapDocument.getElementById(href.slice(1));
           if(!source)return;
-          var d=source.getAttribute('d');mapCountries.push({id:group.id,path:new Path2D(d)});
+          var d=source.getAttribute('d');
+          var fill=rgb(wireColors[mapCountries.length%wireColors.length]);
+          mapCountries.push({id:group.id,path:new Path2D(d),fill:fill});
           // Split only at the original absolute move commands: islands remain separate,
           // and a burning front never draws a shortcut across open water.
           (d.match(/M[^M]*/g)||[]).forEach(function(data){
@@ -3047,12 +3049,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             }
           });
         });
-        if(desktop&&highlightedRegion&&state.power===1){
-          ctx.globalAlpha=mapOpacity;
-          ctx.strokeStyle='#76b72a';
-          ctx.lineWidth=1.6/scale;
-          ctx.stroke(highlightedRegion.path);
-        }
         ctx.restore();
         if(state.power===1){
           prepareMapLayers(layout);
@@ -3060,6 +3056,15 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
           ctx.drawImage(mapBloomLayer||mapPoweredLayer,layout.x,layout.y,layout.w,layout.h);
           mapRegionImages.forEach(function(region){if(region.layer){ctx.globalAlpha=.65*mapOpacity;ctx.drawImage(region.layer,layout.x,layout.y,layout.w,layout.h);}});
+          ctx.restore();
+        }
+        if(desktop&&highlightedRegion){
+          ctx.save();
+          ctx.translate(layout.x,layout.y);
+          ctx.scale(scale,scale);
+          ctx.globalAlpha=mapOpacity;
+          ctx.fillStyle=highlightedRegion.fill;
+          ctx.fill(highlightedRegion.path,'evenodd');
           ctx.restore();
         }
       }
@@ -3090,9 +3095,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.restore();
       }
       var contactReadyAt=Infinity,wheelEffort=0,lastWheelAt=0;
+      var waitingForNewGesture=true;
       function updateContactStop(now){
         if(!desktopContacts.matches||mapBurnProgress<1){
           contactReadyAt=Infinity;
+          waitingForNewGesture=true;
           wheelEffort=0;
         }else if(contactReadyAt===Infinity){
           contactReadyAt=now+500;
@@ -3121,13 +3128,21 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           }else if(distance>0&&delta>=distance){
             // Stop the incoming gesture without changing the document height.
             event.preventDefault();
+            lastWheelAt=now;
+            waitingForNewGesture=true;
             window.scrollTo({top:stop,behavior:'instant'});
           }
           return;
         }
-        if(delta>0&&now<contactReadyAt){
-          event.preventDefault();
-          return;
+        if(delta>0){
+          // A long wheel or trackpad gesture must finish before the footer can open.
+          if(now<contactReadyAt||(waitingForNewGesture&&now-lastWheelAt<200)){
+            event.preventDefault();
+            lastWheelAt=now;
+            wheelEffort=0;
+            return;
+          }
+          waitingForNewGesture=false;
         }
         if(now-lastWheelAt>750||delta*wheelEffort<0)wheelEffort=0;
         lastWheelAt=now;
@@ -3266,6 +3281,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         if(desiredY>=maxScroll-2)target=1;
       }
       function update(){
+        // Scrollbar drags, keyboard navigation and inertial scrolling can skip wheel events.
+        if(desktopContacts.matches&&performance.now()<contactReadyAt){
+          var stop=flight.offsetHeight-innerHeight;
+          if(scrollY>stop+1)window.scrollTo({top:stop,behavior:'instant'});
+        }
         if(introStartTime>0&&introProgress<1&&Math.abs(scrollY-introStartScrollY)>2){
           introBaseOffset+=introScrollDistance*introProgress;
           introScrollDistance=0;introProgress=1;sceneManuallyScrolled=true;
