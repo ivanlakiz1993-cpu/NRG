@@ -2913,7 +2913,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         else if(desired)mapVisibility=Math.min(1,mapVisibility+elapsed/.25);
         else mapVisibility=Math.max(0,mapVisibility-elapsed/.48);
         mapOpacity=smoothstep(mapVisibility);
-        if(!mapVisibility)mapBurnProgress=0;
+        if(!mapVisibility){mapBurnProgress=0;regionStart=null;}
         else if(reduceMotion)mapBurnProgress=desired;
         else if(desired)mapBurnProgress=Math.min(1,mapBurnProgress+elapsed/mapBurnDuration);
       }
@@ -3006,30 +3006,27 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var index=1;index<points.length;index++)ctx.lineTo(points[index][0],points[index][1]);
         ctx.stroke();ctx.restore();
       }
-      var cityRegions,officeRegions;
-      function drawRegionMetal(time,power){
-        if(power<=.55)return;
-        if(!cityRegions){
-          cityRegions=new Set(Array.from(document.querySelectorAll('#cities li'),item=>item.dataset.region));
-          officeRegions=new Set(Array.from(document.querySelectorAll('#cities .has-office'),item=>item.dataset.region));
+      var officePaths,cityPaths,regionStart=null;
+      function drawRegionFills(time){
+        if(!officePaths){
+          var cities=new Set(Array.from(document.querySelectorAll('#cities li'),item=>item.dataset.region));
+          var offices=new Set(Array.from(document.querySelectorAll('#cities .has-office'),item=>item.dataset.region));
+          officePaths=mapCountries.filter(region=>offices.has(region.id));
+          cityPaths=mapCountries.filter(region=>cities.has(region.id)&&!offices.has(region.id))
+            .sort((a,b)=>a.position-b.position);
         }
-        // Sweep a narrow reflection diagonally over the slower regional pulses.
-        var phase=reduceMotion ? .32 : (time%10)/10;
-        var center=-330+phase*2100;
-        function metal(colors){
-          var gradient=ctx.createLinearGradient(center-245,350,center+245,210);
-          [0,.28,.44,.49,.53,.62,.78,1].forEach((stop,i)=>gradient.addColorStop(stop,colors[i]));
-          return gradient;
-        }
-        var blue=metal(['#00588f','#0075be','#45bafb','#bcecff','#269ddd','#005797','#0085cb','#00588f']);
-        var green=metal(['#70af23','#76b72a','#b1ee62','#edffcb','#9edf48','#508b15','#8bcf34','#70af23']);
-        var opacity=mapOpacity*smoothstep((power-.55)/.45);
-        mapCountries.forEach(function(region){
-          if(!cityRegions.has(region.id))return;
-          var office=officeRegions.has(region.id);
-          var wave=reduceMotion ? .5 : .5+.5*Math.cos(Math.PI*2*(phase*2-region.position*1.35+(office ? .5 : 0)));
-          ctx.globalAlpha=opacity*(office ? .72+.28*wave : .22+.55*wave);
-          ctx.fillStyle=office?green:blue;
+        ctx.globalAlpha=mapOpacity;
+        ctx.fillStyle='#76b72a';
+        for(var region of officePaths)ctx.fill(region.path,'evenodd');
+
+        if(regionStart===null)regionStart=time;
+        var step=(time-regionStart)/.85;
+        var active=Math.floor(step)%cityPaths.length;
+        var pulse=Math.sin(Math.PI*(step%1));
+        ctx.fillStyle='#159ee9';
+        cityPaths.forEach(function(region,index){
+          var intensity=reduceMotion ? .75 : .14+(index===active ? .86*pulse*pulse : 0);
+          ctx.globalAlpha=mapOpacity*intensity;
           ctx.fill(region.path,'evenodd');
         });
       }
@@ -3043,7 +3040,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         var time=performance.now()/1000,scale=layout.scale;
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
-        drawRegionMetal(time,state.power);
+        drawRegionFills(time);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
           ctx.lineWidth=desktop ? .75/scale : Math.max(.52,.46/scale)*compactLineScale;
@@ -3227,7 +3224,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         introBaseOffset=0;
         introScrollDistance=innerHeight*.45;
         sceneManuallyScrolled=true;
-        mapBurnProgress=mapVisibility=mapOpacity=mapBurnLastTime=0;
+        mapBurnProgress=mapVisibility=mapOpacity=mapBurnLastTime=0;regionStart=null;
         updateSceneTarget();
         scrollProgress=target;
         draw();
