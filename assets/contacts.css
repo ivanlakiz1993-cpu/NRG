@@ -11,8 +11,8 @@
   .contact-finale { visibility: hidden; }
   .contact-finale.has-map { visibility: visible; }
   :is(.contact-finale, .footer-shell) a { color: inherit; text-decoration: none; }
-  :is(.contact-finale, .footer-shell) a, #cities li { transition: color .4s ease-in-out; }
-  :is(.contact-finale, .footer-shell) a:is(:hover,:focus-visible), #cities li:hover { color: #76b72a; }
+  :is(.contact-finale, .footer-shell) a { transition: color .4s ease-in-out; }
+  :is(.contact-finale, .footer-shell) a:is(:hover,:focus-visible) { color: #76b72a; }
   :is(.contact-finale, .footer-shell) :is(h2,h3,h4) { margin: 0; font-weight: 500; letter-spacing: normal; }
   .contacts-content, .contact-footer {
     --u: calc(100cqw / 1920);
@@ -29,24 +29,6 @@
   }
   .contacts-content h2 { font-size: calc(64 * var(--u)); line-height: .9; }
   .contacts-content h3 { font-size: calc(32 * var(--u)); line-height: calc(29 * var(--u)); margin-bottom: calc(30 * var(--u)); }
-  .russia-map {
-    position: absolute;
-    z-index: -1;
-    inset: calc(63 * var(--u)) 0 auto;
-    width: calc(1920 * var(--u));
-    margin-inline: auto;
-    height: calc(909 * var(--u));
-    pointer-events: none;
-  }
-  .russia-map i {
-    position: absolute;
-    width: calc(6.803 * var(--u));
-    aspect-ratio: 1;
-    transform: translate(-50%, -50%);
-    background: white;
-    border-radius: 50%;
-  }
-  .russia-map .office-dot { width: calc(9.354 * var(--u)); background: #76b72a; }
   .contact-columns {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -172,22 +154,9 @@
   [data-social=vk] { aspect-ratio: 33.35 / 24; --icon: url(contact-vk.svg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  :is(.contact-finale, .footer-shell) a, #cities li { transition: none; }
+  :is(.contact-finale, .footer-shell) a { transition: none; }
 }
 @media (min-width: 1025px) and (prefers-reduced-motion: no-preference) {
   .contact-finale.has-map .contacts-content { animation: reveal-contacts .35s ease-out; }
-  .has-map .office-dot::after, .has-map .office-dot::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: 50%;
-    border: 1px solid #76b72a;
-    animation: office-wave 2.4s ease-out infinite;
-  }
-  .is-ready .office-dot::after { animation-delay: -1.2s; }
 }
 @keyframes reveal-contacts { from { opacity: 0; } to { opacity: 1; } }
-@keyframes office-wave {
-  from { transform: scale(1); opacity: .85; }
-  to { transform: scale(2.35); opacity: 0; }
-}

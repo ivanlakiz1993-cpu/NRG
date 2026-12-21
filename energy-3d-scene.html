@@ -114,8 +114,8 @@
       .hero-intro-playing .hero-line-content { animation: none !important; }
     }
   </style>
-  <script defer src="site-data.js?v=8fe6f98"></script>
-  <link rel="stylesheet" href="assets/contacts.css?v=section-gutters">
+  <script defer src="site-data.js?v=metal-map"></script>
+  <link rel="stylesheet" href="assets/contacts.css?v=metal-map">
   <script defer src="assets/contacts.js?v=8fe6f98"></script>
   <script defer src="assets/site-fields.js?v=8fe6f98"></script>
 </head>
@@ -130,7 +130,6 @@
       <canvas id="scene" aria-label="Три электрических потока поднимаются над плотиной и плавно прорисовывают границы регионов на карте России"></canvas>
       <div class="contact-finale">
         <section class="contacts-content" aria-labelledby="contacts-title">
-          <div class="russia-map" aria-hidden="true"></div>
           <h2 id="contacts-title">Наши контакты</h2>
           <div class="contact-columns">
             <section>
@@ -2866,8 +2865,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var source=href&&mapDocument.getElementById(href.slice(1));
           if(!source)return;
           var d=source.getAttribute('d');
-          var fill=rgb(wireColors[mapCountries.length%wireColors.length]);
-          mapCountries.push({id:group.id,path:new Path2D(d),fill:fill});
+          var region={path:new Path2D(d),id:group.id,position:0,longest:0};
+          mapCountries.push(region);
           // Split only at the original absolute move commands: islands remain separate,
           // and a burning front never draws a shortcut across open water.
           (d.match(/M[^M]*/g)||[]).forEach(function(data){
@@ -2877,6 +2876,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             for(var sample=0;sample<24;sample++){
               var p=svg.getPointAtLength(length*sample/24);anchors.push([p.x,p.y]);cx+=p.x/24;
             }
+            if(length>region.longest){region.longest=length;region.position=cx/1177;}
             var lane=cx<1177*.43?0:cx<1177*.66?1:2;
             lanes[lane].push({id:group.id,path:new Path2D(data),svg:svg,length:length,anchors:anchors,closed:/[Zz]\s*$/.test(data)});
           });
@@ -3006,13 +3006,33 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var index=1;index<points.length;index++)ctx.lineTo(points[index][0],points[index][1]);
         ctx.stroke();ctx.restore();
       }
-      var highlightedRegion=null;
-      contactFinale.addEventListener('regionchange',function(event){
-        var region=mapCountries.find(country=>country.id===event.detail)||null;
-        if(highlightedRegion===region)return;
-        highlightedRegion=region;
-        if(mapBurnProgress===1)draw();
-      });
+      var cityRegions,officeRegions;
+      function drawRegionMetal(time,power){
+        if(power<=.55)return;
+        if(!cityRegions){
+          cityRegions=new Set(Array.from(document.querySelectorAll('#cities li'),item=>item.dataset.region));
+          officeRegions=new Set(Array.from(document.querySelectorAll('#cities .has-office'),item=>item.dataset.region));
+        }
+        // Sweep a narrow reflection diagonally over the slower regional pulses.
+        var phase=reduceMotion ? .32 : (time%10)/10;
+        var center=-330+phase*2100;
+        function metal(colors){
+          var gradient=ctx.createLinearGradient(center-245,350,center+245,210);
+          [0,.28,.44,.49,.53,.62,.78,1].forEach((stop,i)=>gradient.addColorStop(stop,colors[i]));
+          return gradient;
+        }
+        var blue=metal(['#00588f','#0075be','#45bafb','#bcecff','#269ddd','#005797','#0085cb','#00588f']);
+        var green=metal(['#70af23','#76b72a','#b1ee62','#edffcb','#9edf48','#508b15','#8bcf34','#70af23']);
+        var opacity=mapOpacity*smoothstep((power-.55)/.45);
+        mapCountries.forEach(function(region){
+          if(!cityRegions.has(region.id))return;
+          var office=officeRegions.has(region.id);
+          var wave=reduceMotion ? .5 : .5+.5*Math.cos(Math.PI*2*(phase*2-region.position*1.35+(office ? .5 : 0)));
+          ctx.globalAlpha=opacity*(office ? .72+.28*wave : .22+.55*wave);
+          ctx.fillStyle=office?green:blue;
+          ctx.fill(region.path,'evenodd');
+        });
+      }
       function drawMapContours(state,layout){
         if(!mapLoaded||state.power<=0)return;
         var desktop=desktopContacts.matches;
@@ -3023,6 +3043,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         var time=performance.now()/1000,scale=layout.scale;
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
+        drawRegionMetal(time,state.power);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
           ctx.lineWidth=desktop ? .75/scale : Math.max(.52,.46/scale)*compactLineScale;
@@ -3056,15 +3077,6 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
           ctx.drawImage(mapBloomLayer||mapPoweredLayer,layout.x,layout.y,layout.w,layout.h);
           mapRegionImages.forEach(function(region){if(region.layer){ctx.globalAlpha=.65*mapOpacity;ctx.drawImage(region.layer,layout.x,layout.y,layout.w,layout.h);}});
-          ctx.restore();
-        }
-        if(desktop&&highlightedRegion){
-          ctx.save();
-          ctx.translate(layout.x,layout.y);
-          ctx.scale(scale,scale);
-          ctx.globalAlpha=mapOpacity;
-          ctx.fillStyle=highlightedRegion.fill;
-          ctx.fill(highlightedRegion.path,'evenodd');
           ctx.restore();
         }
       }
@@ -3164,7 +3176,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         updateContactStop(performance.now());
         contactFinale.classList.toggle('has-map',mapBurnProgress>0);
         contactFinale.classList.toggle('is-ready',mapBurnProgress>=1);
-        // The map stays on the sticky canvas. Keep its markers aligned during fade-out.
+        // The map stays on the sticky canvas. Fade the contact text with it.
         contactFinale.style.opacity=mapOpacity>0&&mapOpacity<1?mapOpacity:'';
         var finale=mapFinaleState(journeyIndex);
         drawBackground();
@@ -3244,7 +3256,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             ? lastRenderTime+elapsedIntervals*frameInterval
             : timestamp;
           var frameStart=performance.now();
-          draw();
+          if(mapBurnProgress===1&&mapOpacity===1&&target===scrollProgress&&mapStarted(sceneStart+scrollProgress*(journeyEnd-sceneStart))){
+            ctx.fillStyle='#000';ctx.fillRect(0,0,width,height);
+            drawMapContours({power:1},mapLayout());
+          }else draw();
           var frameCost=Math.max(0,performance.now()-frameStart);
           frameCostWindow.push(frameCost);
           if(frameCostWindow.length>=frameCostWindowSize){
@@ -3266,7 +3281,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         var inMap=mapStarted(sceneStart+scrollProgress*(journeyEnd-sceneStart));
         var fadingMap=mapVisibility>0&&mapVisibility<1;
-        if((introStartTime>0&&introProgress<1)||target!==scrollProgress||(!reduceMotion&&timestamp<settleUntil)||fadingMap||(!reduceMotion&&inMap&&mapBurnProgress<1))raf=requestAnimationFrame(tick);
+        if((introStartTime>0&&introProgress<1)||target!==scrollProgress||(!reduceMotion&&timestamp<settleUntil)||fadingMap||(!reduceMotion&&inMap&&(mapBurnProgress<1||mapOpacity>0)))raf=requestAnimationFrame(tick);
         else lastTick=0;
       }
       function updateSceneTarget(){
