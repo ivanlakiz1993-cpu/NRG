@@ -2167,10 +2167,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               }
               face.edgesView=viewRevision;face.edgesGrow=grow;face.edgesDetail=detailMode;face.visibleEdges=buildingEdges;
             }
-            strokePaths3D(buildingEdges,'#060606',fade*contourTransition*.3,2.5);
-            strokePaths3D(buildingEdges,'#f8f8f8',fade*contourTransition*.2,1.5);
-            strokePaths3D(buildingEdges,rgb(contourHalo),fade*.22,2.1);
-            strokePaths3D(buildingEdges,gradient,fade,.95);
+            var outlineStrength=.84;
+            strokePaths3D(buildingEdges,'#060606',fade*outlineStrength*contourTransition*.3,2.5);
+            strokePaths3D(buildingEdges,'#f8f8f8',fade*outlineStrength*contourTransition*.2,1.5);
+            strokePaths3D(buildingEdges,rgb(contourHalo),fade*outlineStrength*.22,2.1);
+            strokePaths3D(buildingEdges,gradient,fade*outlineStrength,.95);
             var windowFrames=[],curtainWallLines=[];
             var back=building.final&&face.windows.length&&face.normal[0]*(cameraX-face.mid[0])+face.normal[1]*(cameraY-face.mid[1])+face.normal[2]*(cameraZ-face.mid[2])<0;
             var frameFade=fade;
@@ -2183,7 +2184,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               if(amount<=0)return;
               if(pane.door){
                 if(amount>.95){
-                  var doorAlpha=fade*(building.final?contourTransition*.72:.95);
+                  var doorAlpha=fade*outlineStrength*(building.final?contourTransition*.72:.95);
                   var doorInset=pane.points.map(function(point){return point.map(function(value,axis){return value+(pane.points[0][axis]+pane.points[2][axis]-2*value)*.035;});});
                   var doorBottom=points[0].map((value,axis)=>(value+points[1][axis])*.5);
                   var doorTop=points[3].map((value,axis)=>(value+points[2][axis])*.5);
@@ -2233,9 +2234,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 else windowFrames.push(path);
               }
             });
-            strokePaths3D(windowFrames,'#070707',frameFade*(building.final?.42:contourTransition*.22),building.final?1.8:1.5);
-            strokePaths3D(windowFrames,building.final?'#ddd':gradient,frameFade*(building.final?.95:.92),building.final?1.25:.65);
-            strokePaths3D(curtainWallLines,gradient,fade*.92,.65);
+            strokePaths3D(windowFrames,'#070707',frameFade*outlineStrength*(building.final?.42:contourTransition*.22),building.final?1.8:1.5);
+            strokePaths3D(windowFrames,building.final?'#ddd':gradient,frameFade*outlineStrength*(building.final?.95:.92),building.final?1.25:.65);
+            strokePaths3D(curtainWallLines,gradient,fade*outlineStrength*.92,.65);
             ctx.restore();
         });
 
