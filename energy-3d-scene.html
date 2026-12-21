@@ -3007,29 +3007,20 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.stroke();ctx.restore();
       }
       var cityRegions,officeRegions;
-      function drawRegionMetal(time,power){
+      function drawRegionFills(time,power){
         if(power<=.55)return;
         if(!cityRegions){
           cityRegions=new Set(Array.from(document.querySelectorAll('#cities li'),item=>item.dataset.region));
           officeRegions=new Set(Array.from(document.querySelectorAll('#cities .has-office'),item=>item.dataset.region));
         }
-        // Sweep a soft band of color diagonally over the slower regional pulses.
         var phase=reduceMotion ? .32 : (time%10)/10;
-        var center=-330+phase*2100;
-        function metal(colors){
-          var gradient=ctx.createLinearGradient(center-245,350,center+245,210);
-          [0,.28,.44,.53,.62,.78,1].forEach((stop,i)=>gradient.addColorStop(stop,colors[i]));
-          return gradient;
-        }
-        var blue=metal(['#00588f','#0075be','#269ddd','#269ddd','#005797','#0085cb','#00588f']);
-        var green=metal(['#70af23','#76b72a','#9edf48','#9edf48','#508b15','#8bcf34','#70af23']);
         var opacity=mapOpacity*smoothstep((power-.55)/.45);
         mapCountries.forEach(function(region){
           if(!cityRegions.has(region.id))return;
           var office=officeRegions.has(region.id);
           var wave=reduceMotion ? .5 : .5+.5*Math.cos(Math.PI*2*(phase*2-region.position*1.35+(office ? .5 : 0)));
           ctx.globalAlpha=opacity*(office ? .72+.28*wave : .22+.55*wave);
-          ctx.fillStyle=office?green:blue;
+          ctx.fillStyle=office?'#76b72a':'#0075be';
           ctx.fill(region.path,'evenodd');
         });
       }
@@ -3043,7 +3034,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         var time=performance.now()/1000,scale=layout.scale;
         ctx.save();ctx.translate(layout.x,layout.y);ctx.scale(scale,scale);
-        drawRegionMetal(time,state.power);
+        drawRegionFills(time,state.power);
         ctx.lineCap='round';ctx.lineJoin='round';
         mapBurnLanes.forEach(function(lane,index){
           ctx.lineWidth=desktop ? .75/scale : Math.max(.52,.46/scale)*compactLineScale;
