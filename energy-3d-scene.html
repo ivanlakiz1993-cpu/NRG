@@ -1426,11 +1426,23 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       });
       // The river leads out of the hall to a wide hydroelectric dam.
       var hydroPanels=[],hydroPaths=[];
-      function hydroPanel(points,material){hydroPanels.push({points:points,material:material});}
+      function hydroPanel(points,material){
+        var panel={points:points,material:material};
+        if(material==='rock'){
+          // Shade each facet from its slope, without a repeating screen-space pattern.
+          var a=points[0],b=points[1],c=points[2];
+          var ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+          var vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+          var nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+          var shade=10+Math.round(7*Math.abs(ny)/(Math.hypot(nx,ny,nz)||1));
+          panel.tint=rgb([shade,shade,shade]);
+        }
+        hydroPanels.push(panel);
+      }
       function hydroLine(points,weight,alpha){hydroPaths.push({points:points,weight:weight||.75,alpha:alpha===undefined?1:alpha});}
       function damFaceX(z,y){return 349+.0013*(z+185)*(z+185)+11*y/56;}
       function damFront(z,y,offset){return [damFaceX(z,y)-(offset||0),y,z];}
-      hydroPanel([[186,.03,-220],[347,.03,-220],[347,.03,-150],[186,.03,-150]],'#111111');
+      hydroPanel([[186,.03,-220],[347,.03,-220],[347,.03,-150],[186,.03,-150]],'#000');
       var bankProfiles=[
         {x:[190,208,225,249,266,287,305,329,346],shelf:[5,6.9,6.2,8.1,7,9.3,8,9.5,10.2],ridge:[24,30,27,35,29,37,33,40,41],ledge:[6,9,5,8,7,10,6,8,7],crest:[19,24,20,27,22,25,18,26,21]},
         {x:[190,212,228,244,269,284,309,327,346],shelf:[6,7.3,6,8.7,7.8,8.3,9.6,8.5,11],ridge:[27,25,33,30,38,32,40,35,42],ledge:[7,5,9,6,10,7,8,5,9],crest:[22,18,26,21,29,20,27,19,25]}
@@ -1591,8 +1603,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         damBlock(outletZ-5.5,outletZ+5.5,.05,.4,8,.2);
       }
       // Powerhouse annex and service deck give the silhouette a clear industrial purpose.
-      hydroPanel([[346,0,-102],[346,0,-72],[346,31,-72],[346,31,-102]],'#202020');
-      hydroPanel([[346,31,-102],[346,31,-72],[365,31,-72],[365,31,-102]],'#292929');
+      hydroPanel([[346,0,-102],[346,0,-72],[346,31,-72],[346,31,-102]],'concrete');
+      hydroPanel([[346,31,-102],[346,31,-72],[365,31,-72],[365,31,-102]],'rib');
       hydroLine([[346,0,-102],[346,31,-102],[346,31,-72],[346,0,-72]],1.05,.92);
       for(var windowZ=-97;windowZ<=-76;windowZ+=7)
         hydroLine([[345.8,19,windowZ],[345.8,24,windowZ],[345.8,24,windowZ+4],[345.8,19,windowZ+4],[345.8,19,windowZ]],.7,.85);
@@ -1676,12 +1688,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
       }
       var riverBed=[[186,0,-224],[355,0,-224],[355,0,-146],[186,0,-146]];
+      // The canyon stops in front of the dam. Paint it over the distant annex and gates.
+      var hydroPaintOrder=hydroPanels.filter(p=>p.material!=='rock').concat(hydroPanels.filter(p=>p.material==='rock'));
       function fillHydroSilhouette(){
         // All solid surfaces occlude the sky even when fine strokes are culled.
         // Cover the narrow gap between the water mesh and the curved dam base.
         fillPolygon3D(riverBed,'#000',null,1);
-        for(var panel of hydroPanels){
-          var surface=hydroMaterials[panel.material]||'#000';
+        for(var panel of hydroPaintOrder){
+          var surface=panel.tint||hydroMaterials[panel.material]||panel.material;
           fillPolygon3D(panel.points,surface,surface,1);
         }
       }
@@ -2086,17 +2100,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       // Test visibility at the wall, then clip the deeper glass against the opening.
       // Reuse a small matte grain tile and a normalized sky reflection.
-      function facadeGrain(base,stone){
+      function facadeGrain(base){
         var tile=document.createElement('canvas');
         tile.width=tile.height=128;
         var paint=tile.getContext('2d'),pixels=paint.createImageData(128,128);
         for(var i=0;i<pixels.data.length;i+=4){
           var shade=base+Math.floor(windowRandom(i+17)*7);
-          if(stone){
-            var x=(i/4%128)*Math.PI/64,y=Math.floor(i/512)*Math.PI/64;
-            var strata=9*y+3*x+1.6*Math.sin(x*2+y)+.6*Math.sin(5*x-3*y);
-            shade+=4*Math.sin(strata)+2*Math.sin(3*strata)+3*Math.cos(2*y-x);
-          }
           pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=shade;
           pixels.data[i+3]=255;
         }
@@ -2104,7 +2113,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         return ctx.createPattern(tile,'repeat');
       }
       var wallGrain=[facadeGrain(3),facadeGrain(8)];
-      var hydroMaterials={rock:facadeGrain(10,true),concrete:wallGrain[1],rib:facadeGrain(13)};
+      var hydroMaterials={concrete:wallGrain[1],rib:facadeGrain(13)};
       var skyReflection=ctx.createLinearGradient(0,0,.68,1);
       skyReflection.addColorStop(0,'#86b4e8');
       skyReflection.addColorStop(.38,'#446995');
