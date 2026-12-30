@@ -1370,10 +1370,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
       var finalFactory={x:0,z:0,w:56,depth:100,h:25,side:1,variant:8,seed:42,final:true};
       streetscape.push(finalFactory);
-      streetscape.forEach(function(b,index){
-        // Spread neighbouring facades across the grey range without frame-to-frame randomness.
-        var grey=18+(index*19)%43;
-        b.wall=b.final?'#000':rgb([grey,grey,grey]);
+      streetscape.forEach(function(b){
         b.shadows=[];
         b.faces=makeArchitecture(b);
         if(b.final){
@@ -2161,7 +2158,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){
             // Fade departing outlines, but keep the solid face until it leaves the view.
-            fillPolygon3D(points,building.wall,building.wall,smoothstep((grow-.55)/.4));
+            fillPolygon3D(points,'#000','#000',smoothstep((grow-.55)/.4));
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
