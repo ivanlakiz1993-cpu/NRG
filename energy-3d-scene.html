@@ -53,12 +53,12 @@
     .hero-menu-links, .hero-menu-contacts { display: flex; flex-direction: column; gap: .625rem; align-items: center; }
     .hero-menu-panel :is(a, span) { cursor: pointer; color: inherit; text-decoration: none; transition: color .4s ease-in-out; }
     .hero-menu-panel :is(a, span):is(:hover, :focus-visible) { color: #76b72a; }
-    .hero-content { position: absolute; z-index: 2; left: 5.208333%; bottom: 15.25svh; display: grid; width: 81.822917%; grid-template-columns: minmax(0,860fr) minmax(0,661fr); gap: 2.604167vw; align-items: end; }
-    .hero-title { margin: 0; font: 400 2.5vw/1.1 Bowler, sans-serif; text-transform: uppercase; }
-    .hero-title em { color: #427914; font-style: normal; }
+    .hero-content { position: absolute; z-index: 2; left: 5.208333%; bottom: 12svh; display: grid; width: 57.34375%; gap: 1.041667vw; }
+    .hero-title { margin: 0; font: 400 min(3.958333vw, 11svh)/1 Bowler, sans-serif; text-transform: uppercase; }
+    .hero-content em { color: #427914; font-style: normal; }
     .hero-line { display: block; overflow: hidden; white-space: nowrap; }
     .hero-line-content { display: block; }
-    .hero-description { margin: 0; font: 400 max(1rem, 1.25vw)/1.2 'Roboto Mono', monospace; }
+    .hero-description { margin: 0; font: 400 max(1rem, 1.458333vw)/1.2 'Roboto Mono', monospace; }
     .hero-intro-pending .hero-topbar, .hero-intro-pending .hero-title, .hero-intro-pending .hero-description { opacity: 0; }
     .hero-intro-playing .hero-topbar { animation: hero-topbar-enter .85s cubic-bezier(.16,1,.3,1) .08s both; }
     .hero-intro-playing .hero-title .hero-line-content { animation: hero-line-enter .95s cubic-bezier(.16,1,.3,1) var(--line-delay) both; }
@@ -66,12 +66,12 @@
     @keyframes hero-topbar-enter { from { opacity: 0; transform: translate(-50%, -18px); } to { opacity: 1; transform: translate(-50%, 0); } }
     @keyframes hero-line-enter { from { opacity: 0; transform: translateY(105%); } to { opacity: 1; transform: translateY(0); } }
     @media (max-width: 1150px) {
-      .hero-content { width: 89.583334%; grid-template-columns: 1.3fr 1fr; }
-      .hero-title { font-size: 2.7vw; }
+      .hero-content { width: 72%; gap: 1rem; }
+      .hero-title { font-size: min(4.8vw, 10svh); }
     }
     @media (max-width: 700px) {
-      .hero-content { grid-template-columns: 100%; gap: 1.25rem; bottom: 9svh; }
-      .hero-title { font-size: 5.6vw; }
+      .hero-content { width: 89.583334%; gap: 1rem; bottom: 9svh; }
+      .hero-title { font-size: min(6.4vw, 10svh); }
       .hero-description { font-size: clamp(.875rem, 3.9vw, 1rem); }
       .hero-topbar { width: min(320px, calc(100% - 32px)); }
       .hero-menu-panel { max-height: calc(100svh - 7rem); overflow-y: auto; justify-content: safe center; }
@@ -162,9 +162,9 @@
     </header>
   <section class="hero" aria-labelledby="hero-title">
     <div class="hero-content">
-      <h1 class="hero-title" id="hero-title">NRG Group <em>Независимый поставщик</em> электрической энергии для бизнеса</h1>
+      <h1 class="hero-title" id="hero-title">NRG Group<br>энергия для <em>бизнеса</em></h1>
       <div class="hero-aside">
-        <p class="hero-description">Компания обеспечивает конкурентные преимущества за счет комплексного внедрения инновационных технологий и высокого клиентского сервиса</p>
+        <p class="hero-description">Помогаем промышленным предприятиям <em>оптимизировать расходы</em> на электроэнергию за счёт инженерных решений, выхода на оптовый рынок и внедрения современных систем коммерческого учёта</p>
       </div>
     </div>
   </section>
@@ -216,10 +216,11 @@
       var heroTitle=document.getElementById('hero-title');
       var heroDescription=document.querySelector('.hero-description');
       function sourceWords(element){
-        var words=[];
+        var words=[],breakBefore=false;
         Array.from(element.childNodes).forEach(function(node){
+          if(node.nodeName==='BR'){breakBefore=true;return;}
           var text=node.textContent.match(/\S+/g)||[];
-          text.forEach(function(word){words.push({text:word,accent:node.nodeType===1&&node.tagName==='EM'});});
+          text.forEach(function(word){words.push({text:word,breakBefore:breakBefore,accent:node.nodeType===1&&node.tagName==='EM'});breakBefore=false;});
         });
         return words;
       }
@@ -228,7 +229,8 @@
         var spans=[];
         element.replaceChildren();
         words.forEach(function(word,index){
-          if(index)element.appendChild(document.createTextNode(' '));
+          if(word.breakBefore)element.appendChild(document.createElement('br'));
+          else if(index)element.appendChild(document.createTextNode(' '));
           var span=document.createElement('span');
           span.style.display='inline-block';
           if(word.accent)span.className='hero-word-accent';
