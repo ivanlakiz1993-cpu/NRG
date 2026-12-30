@@ -2123,7 +2123,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){
             // Fade departing outlines, but keep the solid face until it leaves the view.
-            fillPolygon3D(points,'#000','#000',building.final?smoothstep((grow-.55)/.4):Math.min(1,grow*6));
+            fillPolygon3D(points,'#000','#000',smoothstep((grow-.55)/.4));
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
