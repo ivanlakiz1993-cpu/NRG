@@ -848,6 +848,30 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
 
       var backgroundKey='';
+      // Soft contact shadows in world coordinates follow the yard through the turn.
+      var yardShadows=[];
+      for(var footprint of [[24,38,-216,-202],[84,184,-213.5,-163.5],[54,60,-218,-196],[46,51,-166,-150]]){
+        var [x0,x1,z0,z1]=footprint;
+        for(var step=1;step<=12;step++){
+          var pad=step*.32;
+          yardShadows.push([[x0-pad,0,z0-pad],[x1+pad,0,z0-pad],[x1+pad,0,z1+pad],[x0-pad,0,z1+pad]]);
+        }
+      }
+      function drawYardGround(){
+        var amount=smoothstep((currentRouteIndex-originalRouteEnd-60)/55)*(1-smoothstep((cameraX-64)/12));
+        if(amount<=0)return;
+        // Anchor the sky-to-ground transition to the camera horizon.
+        var horizon=height*.51+focal*cameraForward[1]/cameraUp[1];
+        var ground=ctx.createLinearGradient(0,horizon-height*.09,0,horizon+height*.27);
+        ground.addColorStop(0,'rgba(8,10,16,0)');
+        ground.addColorStop(.22,'rgba(8,12,22,.55)');
+        ground.addColorStop(.4,'rgba(9,13,22,.93)');
+        ground.addColorStop(.68,'rgba(10,12,17,.98)');
+        ground.addColorStop(1,'#080808');
+        ctx.save();ctx.globalAlpha=amount;ctx.fillStyle=ground;
+        ctx.fillRect(0,0,width,height);ctx.restore();
+        for(var shadow of yardShadows)fillPolygon3D(shadow,'#000',null,.12*amount);
+      }
       function drawBackground(journeyIndex) {
         var color=backgroundColor(currentRouteIndex/(route.length-1));
         var finale=smoothstep((journeyIndex-mapRiseEnd)/32);
@@ -884,6 +908,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           skyContext.restore();
         }
         ctx.drawImage(skyLayer,0,0,width,height);
+        drawYardGround();
         // Darken the enclosed hall as the camera passes the two portals.
         var interior=smoothstep((cameraX-64)/12)*(1-smoothstep((cameraX-184)/8));
         if(interior>0){
