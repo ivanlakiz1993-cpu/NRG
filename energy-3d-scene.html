@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#080808">
   <title>Энергосцена — 3D scroll demo</title>
   <script>document.documentElement.classList.add('hero-intro-pending');</script>
   <style>
@@ -79,7 +79,7 @@
     .flight { position: relative; height: calc(100svh + 2500svh * var(--journey-span, 1)); }
     .screen {
       position: sticky; top: 0; width: 100%; height: 100svh; min-height: 0;
-      overflow: hidden; background: #000000; isolation: isolate;
+      overflow: hidden; background: #080808; isolation: isolate;
     }
     .screen::after {
       content: ""; position: absolute; z-index: 1; inset: 0; pointer-events: none;
@@ -816,7 +816,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
 
       var backgroundPalette=[
-        {at:0,color:[0,0,0]}, {at:1,color:[0,0,0]}
+        {at:0,color:[8,8,8]}, {at:1,color:[8,8,8]}
       ];
       function smoothstep(t) {
         t=Math.max(0,Math.min(1,t));
@@ -850,12 +850,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       var backgroundKey='';
       function drawBackground() {
         var color=backgroundColor(currentRouteIndex/(route.length-1));
-        var finale=smoothstep((currentRouteIndex-originalRouteEnd+12)/65);
+        var finale=smoothstep((currentRouteIndex-mapRiseEnd+48)/48);
         color=mixColor(color,[0,0,0],finale);
         function relativeLuminance(c){return c.reduce((sum,v,i)=>{v=v/255;v=v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);return sum+v*[.2126,.7152,.0722][i]},0)}
         function contrast(a,b){var x=relativeLuminance(a),y=relativeLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
         // Choose the stronger polarity instead of interpolating through the background colour.
-        var light=[215,215,215],dark=[18,18,18];
+        var light=[214,198,201],dark=[18,18,18];
         var contrastDelta=contrast(color,dark)-contrast(color,light);
         var desiredMix=smoothstep((contrastDelta+1.35)/2.7);
         var now=performance.now(),dt=lastContrastTime?Math.min(.1,(now-lastContrastTime)/1000):0;
@@ -865,15 +865,22 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         contourBase=mixColor(light,dark,contourMix);
         contourGlint=mixColor([255,255,255],[2,2,2],contourMix);
         contourHalo=mixColor([1,1,1],[248,248,248],contourMix);
-        var strength=(1-smoothstep((scrollProgress-.68)/.04))*.055;
-        var centre=mixColor(color,[0,0,0],strength),key=[width,height,dpr,...color,...centre].join();
+        var centre=mixColor([139,16,40],[0,0,0],finale);
+        var key=[width,height,dpr,...color,...centre].join();
         // Cache only the background pixels; exposure and facade shimmer continue every frame.
         if(key!==backgroundKey){
           backgroundKey=key;skyContext.setTransform(dpr,0,0,dpr,0,0);
           skyContext.fillStyle=rgb(color);skyContext.fillRect(0,0,width,height);
-          var halo=skyContext.createRadialGradient(width*.68,height*.34,0,width*.68,height*.34,Math.max(width,height)*.95);
-          halo.addColorStop(0,rgb(centre));halo.addColorStop(1,rgb(color));
-          skyContext.fillStyle=halo;skyContext.fillRect(0,0,width,height);
+          // Keep the ruby horizon above the copy on wide and narrow screens.
+          skyContext.save();
+          skyContext.translate(width*(width<=700?.59:.65),height*.42);
+          skyContext.scale(width*.76,height*.55);
+          var halo=skyContext.createRadialGradient(0,0,0,0,0,1);
+          halo.addColorStop(0,rgb(centre));
+          halo.addColorStop(.63,rgb(mixColor([25,11,14],[0,0,0],finale)));
+          halo.addColorStop(1,rgb(color));
+          skyContext.fillStyle=halo;skyContext.fillRect(-1,-1,2,2);
+          skyContext.restore();
         }
         ctx.drawImage(skyLayer,0,0,width,height);
       }
@@ -1773,7 +1780,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           for(var x=Math.max(0,Math.floor(left/step))*step;x<=right&&x<width;x+=step){
             if(depthTileAt(x+.01,y+.01).max>1/far){
               fillSurface3D(points,'#000',alpha);
-              strokePath3D(closedPath(points),'#cdcdcd',alpha,weight);
+              strokePath3D(closedPath(points),'#d6c6c9',alpha,weight);
               return;
             }
           }
@@ -1783,7 +1790,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var j=1;j<v.length;j++)ctx.lineTo(v[j].x,v[j].y);
         ctx.closePath();ctx.globalAlpha=alpha;
         ctx.fillStyle='#000';ctx.fill();
-        ctx.strokeStyle='#cdcdcd';ctx.lineJoin='round';
+        ctx.strokeStyle='#d6c6c9';ctx.lineJoin='round';
         ctx.lineWidth=weight*compactLineScale;ctx.stroke();
         ctx.restore();
       }
@@ -2111,7 +2118,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(points.length<3)return;
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){ctx.save();ctx.globalAlpha=smoothstep((grow-.35)/.4);maskArchitecture(points);ctx.restore();
-            fillPolygon3D(points,building.final?'#000':rgb([65,65,65],face.normal[1]>0?.025:.04),null,smoothstep((grow-.55)/.4)*leave);
+            fillPolygon3D(points,face.normal[1]>0?'#28191d':face.normal[0]>.1?'#190f12':'#100d0e',null,smoothstep((grow-.55)/.4)*leave);
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
