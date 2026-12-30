@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b192c">
+  <meta name="theme-color" content="#07282d">
   <title>Энергосцена — 3D scroll demo</title>
   <script>document.documentElement.classList.add('hero-intro-pending');</script>
   <style>
@@ -13,9 +13,9 @@
     html, body { margin: 0; min-height: 100%; background: #000000; }
     html { scrollbar-color: #777777 #000000; }
     body { overflow-x: hidden; }
-    .hero { position: absolute; z-index: 2; inset: 0 0 auto; height: 100svh; overflow: hidden; color: #f3f7fc; }
+    .hero { position: absolute; z-index: 2; inset: 0 0 auto; height: 100svh; overflow: hidden; color: #f4faf9; }
     .hero-topbar { position: fixed; z-index: 3; top: 1.875rem; left: 50%; transform: translateX(-50%); display: flex; gap: .9375rem; width: min(20rem, 100% - 2rem); }
-    .hero-controls, .hero-account { display: flex; align-items: center; height: 4.0625rem; padding: .9375rem; border: 1px solid #334e68; border-radius: .9375rem; background: #122b46ed; }
+    .hero-controls, .hero-account { display: flex; align-items: center; height: 4.0625rem; padding: .9375rem; border: 1px solid #326865; border-radius: .9375rem; background: #10434aed; }
     .hero-controls, .hero-account, .hero-menu-panel { -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
     .hero-controls { flex: 1; justify-content: space-between; }
     .hero-account { width: 4.0625rem; display: grid; place-items: center; font-size: 0; cursor: pointer; }
@@ -43,7 +43,7 @@
       position: absolute; z-index: 4; top: calc(100% + .625rem); left: 50%;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 1.875rem; width: 100%; height: 14.125rem; padding: 1.25rem .9375rem;
-      border: 1px solid #334e68; border-radius: 1.25rem; background: #122b46ed;
+      border: 1px solid #326865; border-radius: 1.25rem; background: #10434aed;
       color: #fff; font: 400 1rem/1.2 'Roboto Mono', monospace;
       letter-spacing: .02em; text-transform: uppercase; text-align: center;
       opacity: 0; visibility: hidden; transform: translate(-50%, 14px); pointer-events: none;
@@ -52,10 +52,10 @@
     .hero-topbar.is-open .hero-menu-panel { opacity: 1; visibility: visible; transform: translate(-50%, 0); pointer-events: auto; }
     .hero-menu-links, .hero-menu-contacts { display: flex; flex-direction: column; gap: .625rem; align-items: center; }
     .hero-menu-panel :is(a, span) { cursor: pointer; color: inherit; text-decoration: none; transition: color .4s ease-in-out; }
-    .hero-menu-panel :is(a, span):is(:hover, :focus-visible) { color: #76b72a; }
+    .hero-menu-panel :is(a, span):is(:hover, :focus-visible) { color: #a2e83c; }
     .hero-content { position: absolute; z-index: 2; left: 5.208333%; bottom: 12svh; display: grid; width: 57.34375%; gap: 1.041667vw; }
     .hero-title { margin: 0; font: 400 min(3.958333vw, 11svh)/1 Bowler, sans-serif; text-transform: uppercase; }
-    .hero-content em { color: #76b72a; font-style: normal; }
+    .hero-content em { color: #a2e83c; font-style: normal; }
     .hero-line { display: block; overflow: hidden; white-space: nowrap; }
     .hero-line-content { display: block; }
     .hero-description { margin: 0; font: 400 max(1rem, 1.458333vw)/1.2 'Roboto Mono', monospace; }
@@ -79,7 +79,7 @@
     .flight { position: relative; height: calc(100svh + 2500svh * var(--journey-span, 1)); }
     .screen {
       position: sticky; top: 0; width: 100%; height: 100svh; min-height: 0;
-      overflow: hidden; background: #0b192c; isolation: isolate;
+      overflow: hidden; background: #07282d; isolation: isolate;
     }
     .screen::after {
       content: ""; position: absolute; z-index: 1; inset: 0; pointer-events: none;
@@ -88,7 +88,7 @@
     canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
     .loader {
       position: fixed; z-index: 5; inset: 0; display: grid; place-items: center;
-      padding: 24px; color: #f3f7fc; background: #0b192c;
+      padding: 24px; color: #f4faf9; background: #07282d;
       font: 500 14px/1.5 system-ui, sans-serif;
       opacity: 0; visibility: hidden; pointer-events: none;
       transition: background-color .45s ease, opacity 1.6s cubic-bezier(.22,1,.36,1), visibility 1.6s cubic-bezier(.22,1,.36,1);
@@ -816,7 +816,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
 
       var backgroundPalette=[
-        {at:0,color:[11,25,44]}, {at:.55,color:[18,43,70]}, {at:1,color:[11,25,44]}
+        {at:0,color:[7,40,45]}, {at:.55,color:[16,67,74]}, {at:1,color:[7,40,45]}
       ];
       function smoothstep(t) {
         t=Math.max(0,Math.min(1,t));
@@ -855,7 +855,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         function relativeLuminance(c){return c.reduce((sum,v,i)=>{v=v/255;v=v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);return sum+v*[.2126,.7152,.0722][i]},0)}
         function contrast(a,b){var x=relativeLuminance(a),y=relativeLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
         // Choose the stronger polarity instead of interpolating through the background colour.
-        var light=[130,185,232],dark=[54,85,115];
+        var light=[120,189,186],dark=[29,83,84];
         var contrastDelta=contrast(color,dark)-contrast(color,light);
         var desiredMix=smoothstep((contrastDelta+1.35)/2.7);
         var now=performance.now(),dt=lastContrastTime?Math.min(.1,(now-lastContrastTime)/1000):0;
@@ -863,10 +863,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         contourMix+=(desiredMix-contourMix)*(reduceMotion?1:1-Math.exp(-dt/ .16));
         contourTransition=4*contourMix*(1-contourMix);
         contourBase=mixColor(light,dark,contourMix);
-        contourGlint=mixColor([217,239,255],[2,2,2],contourMix);
+        contourGlint=mixColor([211,255,247],[2,2,2],contourMix);
         contourHalo=mixColor([1,1,1],[248,248,248],contourMix);
         var strength=(1-smoothstep((scrollProgress-.68)/.04))*.85;
-        var centre=mixColor(color,[18,43,70],strength),key=[width,height,dpr,...color,...centre].join();
+        var centre=mixColor(color,[16,67,74],strength),key=[width,height,dpr,...color,...centre].join();
         // Cache only the background pixels; exposure and facade shimmer continue every frame.
         if(key!==backgroundKey){
           backgroundKey=key;skyContext.setTransform(dpr,0,0,dpr,0,0);
@@ -1385,11 +1385,11 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       });
       // The river leads out of the hall to a wide hydroelectric dam.
       var hydroPanels=[],hydroPaths=[];
-      function hydroPanel(points,color){hydroPanels.push({points:points,color:color||'#0e2036'});}
+      function hydroPanel(points,color){hydroPanels.push({points:points,color:color||'#092e34'});}
       function hydroLine(points,weight,alpha){hydroPaths.push({points:points,weight:weight||.75,alpha:alpha===undefined?1:alpha});}
       function damFaceX(z,y){return 349+.0013*(z+185)*(z+185)+11*y/56;}
       function damFront(z,y,offset){return [damFaceX(z,y)-(offset||0),y,z];}
-      hydroPanel([[186,.03,-220],[347,.03,-220],[347,.03,-150],[186,.03,-150]],'#122b46');
+      hydroPanel([[186,.03,-220],[347,.03,-220],[347,.03,-150],[186,.03,-150]],'#10434a');
       var bankProfiles=[
         {x:[190,208,225,249,266,287,305,329,346],shelf:[5,6.9,6.2,8.1,7,9.3,8,9.5,10.2],ridge:[24,30,27,35,29,37,33,40,41],ledge:[6,9,5,8,7,10,6,8,7],crest:[19,24,20,27,22,25,18,26,21]},
         {x:[190,212,228,244,269,284,309,327,346],shelf:[6,7.3,6,8.7,7.8,8.3,9.6,8.5,11],ridge:[27,25,33,30,38,32,40,35,42],ledge:[7,5,9,6,10,7,8,5,9],crest:[22,18,26,21,29,20,27,19,25]}
@@ -1498,8 +1498,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         var z0=damStartZ+section*damSectionLength,z1=z0+damSectionLength;
         var bottom0=damFaceX(z0,0),bottom1=damFaceX(z1,0);
         var top0=damFaceX(z0,56),top1=damFaceX(z1,56);
-        hydroPanel([[bottom0,0,z0],[bottom1,0,z1],[top1,56,z1],[top0,56,z0]],section%4===0?'#193857':'#122b46');
-        hydroPanel([[top0,56,z0],[top1,56,z1],[top1+11,56,z1],[top0+11,56,z0]],'#193857');
+        hydroPanel([[bottom0,0,z0],[bottom1,0,z1],[top1,56,z1],[top0,56,z0]],section%4===0?'#185258':'#10434a');
+        hydroPanel([[top0,56,z0],[top1,56,z1],[top1+11,56,z1],[top0+11,56,z0]],'#185258');
         hydroPanel([[top0+11,56,z0],[top1+11,56,z1],[top1+12,45,z1],[top0+12,45,z0]]);
         if(section%2===0)hydroLine([damFront(z0,0,.08),damFront(z0,56,.08)],.55,.28);
         damCrest.push([top0,56,z0]);
@@ -1519,7 +1519,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       for(var gate=0;gate<8;gate++){
         var centreZ=-262+gate*22,leftZ=centreZ-7.5,rightZ=centreZ+7.5;
         var opening=[damFront(leftZ,42,.7),damFront(rightZ,42,.7),damFront(rightZ,51,.7),damFront(leftZ,51,.7)];
-        hydroPanel(opening,'#081424');
+        hydroPanel(opening,'#051e23');
         hydroLine(opening.concat([opening[0]]),1,.95);
         hydroLine([damFront(centreZ,42,.76),damFront(centreZ,51,.76)],.55,.52);
         // Projecting jambs, lintel, sill and gate slats all have their own depth.
@@ -1538,7 +1538,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       for(var outlet=0;outlet<4;outlet++){
         var outletZ=-219+outlet*23;
         var mouth=[damFront(outletZ-5,1,.9),damFront(outletZ+5,1,.9),damFront(outletZ+5,11,.9),damFront(outletZ-5,11,.9)];
-        hydroPanel(mouth,'#081424');
+        hydroPanel(mouth,'#051e23');
         hydroLine([mouth[0],mouth[3],mouth[2],mouth[1]],1.1,.9);
         hydroLine([damFront(outletZ-5,13,.45),damFront(outletZ+5,13,.45)],.7,.65);
         damBlock(outletZ-6,outletZ-5,0,12,2.3,.2);
@@ -1550,8 +1550,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         damBlock(outletZ-5.5,outletZ+5.5,.05,.4,8,.2);
       }
       // Powerhouse annex and service deck give the silhouette a clear industrial purpose.
-      hydroPanel([[346,0,-102],[346,0,-72],[346,31,-72],[346,31,-102]],'#122b46');
-      hydroPanel([[346,31,-102],[346,31,-72],[365,31,-72],[365,31,-102]],'#193857');
+      hydroPanel([[346,0,-102],[346,0,-72],[346,31,-72],[346,31,-102]],'#10434a');
+      hydroPanel([[346,31,-102],[346,31,-72],[365,31,-72],[365,31,-102]],'#185258');
       hydroLine([[346,0,-102],[346,31,-102],[346,31,-72],[346,0,-72]],1.05,.92);
       for(var windowZ=-97;windowZ<=-76;windowZ+=7)
         hydroLine([[345.8,19,windowZ],[345.8,24,windowZ],[345.8,24,windowZ+4],[345.8,19,windowZ+4],[345.8,19,windowZ]],.7,.85);
@@ -1772,8 +1772,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         for(var y=Math.max(0,Math.floor(top/step))*step;y<=bottom&&y<height;y+=step){
           for(var x=Math.max(0,Math.floor(left/step))*step;x<=right&&x<width;x+=step){
             if(depthTileAt(x+.01,y+.01).max>1/far){
-              fillSurface3D(points,'#23476a',alpha);
-              strokePath3D(closedPath(points),'#e5f3ff',alpha,weight);
+              fillSurface3D(points,'#215e62',alpha);
+              strokePath3D(closedPath(points),'#e5fff9',alpha,weight);
               return;
             }
           }
@@ -1782,8 +1782,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.beginPath();ctx.moveTo(v[0].x,v[0].y);
         for(var j=1;j<v.length;j++)ctx.lineTo(v[j].x,v[j].y);
         ctx.closePath();ctx.globalAlpha=alpha;
-        ctx.fillStyle='#23476a';ctx.fill();
-        ctx.strokeStyle='#e5f3ff';ctx.lineJoin='round';
+        ctx.fillStyle='#215e62';ctx.fill();
+        ctx.strokeStyle='#e5fff9';ctx.lineJoin='round';
         ctx.lineWidth=weight*compactLineScale;ctx.stroke();
         ctx.restore();
       }
@@ -1797,7 +1797,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         outline(m.shell[side],.72);outline(m.shell[0],.85);outline(m.rim,.8);
         outline(m.shell[3+side],.76);outline(m.shell[3],1);
-        if(fine)strokePaths3D(m.seams,'#a8cbe5',alpha*fine*.86,.78);
+        if(fine)strokePaths3D(m.seams,'#a1d9d4',alpha*fine*.86,.78);
         outline(m.casing[0],.75);outline(m.casing[side],.9);outline(m.casing[3],.95);
         var angle=t.phase+(reduceMotion?0:time*4.4/r);
         for(var blade=0;blade<3;blade++){
@@ -1809,9 +1809,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             point(.96,.005),point(1,-.002),point(.97,-.009),point(.36,-.029),point(.17,-.033)];
           outline(face,1.05);
           if(fine){
-            strokePath3D([point(.11,-.028),point(.11,.028)],'#a8cbe5',alpha*fine,.85);
-            strokePath3D([point(.18,.013),point(.53,.007),point(.87,0)],'#a8cbe5',alpha*fine*.78,.68);
-            strokePath3D([point(.86,-.012),point(.86,.009)],'#a8cbe5',alpha*fine,.85);
+            strokePath3D([point(.11,-.028),point(.11,.028)],'#a1d9d4',alpha*fine,.85);
+            strokePath3D([point(.18,.013),point(.53,.007),point(.87,0)],'#a1d9d4',alpha*fine*.78,.68);
+            strokePath3D([point(.86,-.012),point(.86,.009)],'#a1d9d4',alpha*fine,.85);
           }
         }
         outline(m.hub,1.05);
@@ -2054,7 +2054,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.stroke();
         ctx.beginPath();ctx.moveTo(g[0].x,g[0].y);ctx.lineTo(g[1].x,g[1].y);
         ctx.lineWidth=(factory?1.15:.8)*compactLineScale;
-        ctx.strokeStyle='#a8cbe5';
+        ctx.strokeStyle='#a1d9d4';
         ctx.stroke();
         ctx.restore();
       }
@@ -2111,12 +2111,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(points.length<3)return;
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){ctx.save();ctx.globalAlpha=smoothstep((grow-.35)/.4);maskArchitecture(points);ctx.restore();
-            fillPolygon3D(points,face.normal[1]>0?'#1c4062':face.normal[0]>.1?'#10243c':'#122b46',null,smoothstep((grow-.55)/.4)*leave);
+            fillPolygon3D(points,face.normal[1]>0?'#205b60':face.normal[0]>.1?'#0a343a':'#10434a',null,smoothstep((grow-.55)/.4)*leave);
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
               if(pane.door){
-                if(amount>.95)fillPolygon3D(pane.points,'#0e2036',null,smoothstep((amount-.95)/.05)*leave);
+                if(amount>.95)fillPolygon3D(pane.points,'#092e34',null,smoothstep((amount-.95)/.05)*leave);
                 return;
               }
               pane.brightness=windowLightAmount(pane,panePower(building,pane),lightNow,building.final);
@@ -2237,7 +2237,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               }
             });
             strokePaths3D(windowFrames,'#070707',frameFade*outlineStrength*(building.final?.42:contourTransition*.22),building.final?1.8:1.5);
-            strokePaths3D(windowFrames,building.final?'#a8cbe5':gradient,frameFade*outlineStrength*(building.final?.95:.92),building.final?1.25:.65);
+            strokePaths3D(windowFrames,building.final?'#a1d9d4':gradient,frameFade*outlineStrength*(building.final?.95:.92),building.final?1.25:.65);
             strokePaths3D(curtainWallLines,gradient,fade*outlineStrength*.92,.65);
             ctx.restore();
         });
@@ -2250,12 +2250,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           var paths=[],panels=[];
           function worldPoint(p){return [84-p[2],p[1],-185+p[0]];}
           function line(points,stage,weight,alpha,keepForecourt){if(!keepForecourt&&points.every(function(point){return point[2]>.15;}))return;paths.push({points:points.map(worldPoint),stage:stage,weight:weight||.65,alpha:alpha===undefined?1:alpha});}
-          function panel(points,stage,color){if(points.every(function(point){return point[2]>.15;}))return;panels.push({points:points.map(worldPoint),stage:stage,color:color||'#0e2036'});}
+          function panel(points,stage,color){if(points.every(function(point){return point[2]>.15;}))return;panels.push({points:points.map(worldPoint),stage:stage,color:color||'#092e34'});}
           function ring(x,y,z,r,stage){var points=[];for(var k=0;k<=16;k++){var angle=k/16*Math.PI*2;points.push([x+Math.cos(angle)*r,y,z+Math.sin(angle)*r]);}line(points,stage,.65);}
           // A continuous workshop shell: dark floor and inward-facing walls, with an open drive-through aisle.
-          panel([[-28.5,0,-.15],[21.5,0,-.15],[21.5,0,-99.85],[-28.5,0,-99.85]],.5,'#0e2036');
-          panel([[-28.5,0,-3],[-28.5,19.8,-3],[-28.5,19.8,-97],[-28.5,0,-97]],.55,'#0e2036');
-          panel([[21.5,0,-97],[21.5,19.8,-97],[21.5,19.8,-3],[21.5,0,-3]],.55,'#0e2036');
+          panel([[-28.5,0,-.15],[21.5,0,-.15],[21.5,0,-99.85],[-28.5,0,-99.85]],.5,'#092e34');
+          panel([[-28.5,0,-3],[-28.5,19.8,-3],[-28.5,19.8,-97],[-28.5,0,-97]],.55,'#092e34');
+          panel([[21.5,0,-97],[21.5,19.8,-97],[21.5,19.8,-3],[21.5,0,-3]],.55,'#092e34');
           // Black barrel roof closes the gap above the side walls; only eaves and ridge are outlined.
           var roofProfile=[[-28.5,19.8],[-16,25.2],[-3.5,27.2],[9,25.2],[21.5,19.8]];
           function workshopRoofY(x){
@@ -2267,13 +2267,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           }
           for(var roofSection=0;roofSection<roofProfile.length-1;roofSection++){
             var roofA=roofProfile[roofSection],roofB=roofProfile[roofSection+1];
-            panel([[roofA[0],roofA[1],-3],[roofB[0],roofB[1],-3],[roofB[0],roofB[1],-97],[roofA[0],roofA[1],-97]],.54,'#0e2036');
+            panel([[roofA[0],roofA[1],-3],[roofB[0],roofB[1],-3],[roofB[0],roofB[1],-97],[roofA[0],roofA[1],-97]],.54,'#092e34');
           }
           for(var roofRail of [roofProfile[0],roofProfile[4]])line([[roofRail[0],roofRail[1],-3],[roofRail[0],roofRail[1],-97]],.56,.72);
           line(roofProfile.map(function(point){return [point[0],point[1],-6];}),.57,.86);
           // Eave beams and transverse roof ribs make the wall-to-ceiling junction readable from inside.
-          frameBox(-28.85,-27.95,19.35,20.15,-3,-97,.55,.72,'#0e2036');
-          frameBox(20.95,21.85,19.35,20.15,-3,-97,.55,.72,'#0e2036');
+          frameBox(-28.85,-27.95,19.35,20.15,-3,-97,.55,.72,'#092e34');
+          frameBox(20.95,21.85,19.35,20.15,-3,-97,.55,.72,'#092e34');
           for(var ribZ of [-6,-94])line(roofProfile.map(function(point){return [point[0],point[1]-.12,ribZ];}),.56,.72);
           // Interior glazing stays dark; these panes are never passed through the light sequence.
           for(var wallX of [-28.47,21.53]){
@@ -2286,10 +2286,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                   [wallX+wallInward*windowDepth,windowY+.2,windowZ+6.6],
                   [wallX+wallInward*windowDepth,windowY+2.8,windowZ+6.6],
                   [wallX+wallInward*windowDepth,windowY+2.8,windowZ-6.6]];
-                panel(interiorWindow,.55,'#0e2036');
+                panel(interiorWindow,.55,'#092e34');
                 for(var revealEdge=0;revealEdge<4;revealEdge++){
                   var nextReveal=(revealEdge+1)%4;
-                  panel([interiorWindow[revealEdge],interiorWindow[nextReveal],innerWindow[nextReveal],innerWindow[revealEdge]],.555,'#0e2036');
+                  panel([interiorWindow[revealEdge],interiorWindow[nextReveal],innerWindow[nextReveal],innerWindow[revealEdge]],.555,'#092e34');
                 }
                 line(interiorWindow.concat([interiorWindow[0]]),.56,.72);
                 line(innerWindow.concat([innerWindow[0]]),.57,.58);
@@ -2305,7 +2305,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             for(var side of [-1,1]){
               var hingeX=side*8.05,freeX=side*3.1;
               var leaf=[[hingeX,0,portalZ],[freeX,0,leafEnd],[freeX,6.35,leafEnd],[hingeX,6.35,portalZ]];
-              panel(leaf,.6,"#234460");
+              panel(leaf,.6,"#21595b");
               line(leaf.concat([leaf[0]]),.62,1);
             }
             line([[-8.2,.12,portalZ],[8.2,.12,portalZ]],.7,.6);
@@ -2315,7 +2315,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           for(var lampIndex=0;lampIndex<4;lampIndex++){
             var lampZ=lampIndex<2?-16:-84,lampX=lampIndex%2?5:-12;
             var fixtureY=16.2,halfWidth=.78,halfDepth=2.25;
-            frameBox(lampX-halfWidth,lampX+halfWidth,fixtureY,fixtureY+.62,lampZ+halfDepth,lampZ-halfDepth,.08,.78,'#0e2036');
+            frameBox(lampX-halfWidth,lampX+halfWidth,fixtureY,fixtureY+.62,lampZ+halfDepth,lampZ-halfDepth,.08,.78,'#092e34');
             var mountY=workshopRoofY(lampX)-.18;
             line([[lampX-.44,mountY,lampZ],[lampX-.44,fixtureY+.6,lampZ]],.08,.68);
             line([[lampX+.44,mountY,lampZ],[lampX+.44,fixtureY+.6,lampZ]],.08,.68);
@@ -2338,10 +2338,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           }
           function cncLathe(left,right,front,back,height,stage){
             // Enclosed turning centre: sliding window, spindle chuck, tool turret and controls.
-            frameBox(left-.15,right+.15,.12,.72,front+.25,back-.25,stage,.62,'#0e2036');
-            frameBox(left,right,.72,height,front,back,stage+.01,.76,'#0e2036');
+            frameBox(left-.15,right+.15,.12,.72,front+.25,back-.25,stage,.62,'#092e34');
+            frameBox(left,right,.72,height,front,back,stage+.01,.76,'#092e34');
             var window=[left+.38,1.9,right-1.55,height-.78,front+.075];
-            panel([[window[0],window[1],window[4]],[window[2],window[1],window[4]],[window[2],window[3],window[4]],[window[0],window[3],window[4]]],stage+.02,'#0e2036');
+            panel([[window[0],window[1],window[4]],[window[2],window[1],window[4]],[window[2],window[3],window[4]],[window[0],window[3],window[4]]],stage+.02,'#092e34');
             line([[window[0],window[1],window[4]+.02],[window[2],window[1],window[4]+.02],[window[2],window[3],window[4]+.02],[window[0],window[3],window[4]+.02],[window[0],window[1],window[4]+.02]],stage+.03,.78);
             line([[left+2.9,window[1],front+.1],[left+2.9,window[3],front+.1]],stage+.04,.56);
             var chuckX=left+1.25,chuckY=3.25,chuckZ=front+.14;
@@ -2352,7 +2352,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
               var a=jaw*Math.PI*2/3;
               line([[chuckX+Math.cos(a)*.18,chuckY+Math.sin(a)*.18,chuckZ+.035],[chuckX+Math.cos(a)*.48,chuckY+Math.sin(a)*.48,chuckZ+.035]],stage+.06,.66);
             }
-            frameBox(right-2.55,right-1.75,2.05,4.8,front+.2,front-.5,stage+.05,.66,'#0e2036');
+            frameBox(right-2.55,right-1.75,2.05,4.8,front+.2,front-.5,stage+.05,.66,'#092e34');
             for(var tool=0;tool<4;tool++)line([[right-2.45,2.35+tool*.48,front+.22],[right-1.95,2.35+tool*.48,front+.22]],stage+.06,.62);
             var screen=[[right-.95,4.3,front+.09],[right-.32,4.3,front+.09],[right-.32,5.7,front+.09],[right-.95,5.7,front+.09],[right-.95,4.3,front+.09]];
             line(screen,stage+.06,.72);
@@ -2362,12 +2362,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           }
           function climateChamber(left,right,front,back,height,stage){
             // Climate cabinet: sealed door, viewing window, shelves, circulation fans and control panel.
-            frameBox(left-.18,right+.18,.12,.72,front+.25,back-.25,stage,.58,'#0e2036');
-            frameBox(left,right,.72,height,front,back,stage+.01,.72,'#0e2036');
+            frameBox(left-.18,right+.18,.12,.72,front+.25,back-.25,stage,.58,'#092e34');
+            frameBox(left,right,.72,height,front,back,stage+.01,.72,'#092e34');
             var door=[left+.28,.42,right-1.15,height-.28,front+.07];
             line([[door[0],door[1],door[4]],[door[2],door[1],door[4]],[door[2],door[3],door[4]],[door[0],door[3],door[4]],[door[0],door[1],door[4]]],stage+.03,.8);
             var view=[left+.62,1.65,right-1.7,height-1.05,front+.095];
-            panel([[view[0],view[1],view[4]],[view[2],view[1],view[4]],[view[2],view[3],view[4]],[view[0],view[3],view[4]]],stage+.04,'#0e2036');
+            panel([[view[0],view[1],view[4]],[view[2],view[1],view[4]],[view[2],view[3],view[4]],[view[0],view[3],view[4]]],stage+.04,'#092e34');
             line([[view[0],view[1],view[4]+.02],[view[2],view[1],view[4]+.02],[view[2],view[3],view[4]+.02],[view[0],view[3],view[4]+.02],[view[0],view[1],view[4]+.02]],stage+.05,.72);
             var fanX=(view[0]+view[2])*.5,fanZ=view[4]+.035;
             for(var fanY of [2.7,4.55]){
@@ -2390,43 +2390,43 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           cncLathe(-23,-16,-31,-46,7.2,.73);
           climateChamber(14,20,-73,-90,6.6,.91);
           // A compact articulated service robot adds a clear, faceted 3D silhouette beside the aisle.
-          frameBox(-14.8,-10.2,.12,.85,-34,-39,.76,.58,'#122b46');
-          frameBox(-13.2,-12.2,.85,3.35,-36,-37.5,.78,.66,'#122b46');
-          frameBox(-13.4,-9.7,3.05,3.85,-36.3,-37.2,.8,.7,'#122b46');
-          frameBox(-10.1,-9.4,2.1,3.2,-36.45,-37.05,.82,.68,'#122b46');
+          frameBox(-14.8,-10.2,.12,.85,-34,-39,.76,.58,'#10434a');
+          frameBox(-13.2,-12.2,.85,3.35,-36,-37.5,.78,.66,'#10434a');
+          frameBox(-13.4,-9.7,3.05,3.85,-36.3,-37.2,.8,.7,'#10434a');
+          frameBox(-10.1,-9.4,2.1,3.2,-36.45,-37.05,.82,.68,'#10434a');
           ring(-12.7,3.45,-36.75,.46,.82);
           line([[-14.2,3.55,-36.76],[-13.45,3.55,-36.76]],.83,.64);
           for(var robotVent=0;robotVent<3;robotVent++)line([[-14.3,.38+robotVent*.13,-34.04],[-12.8,.38+robotVent*.13,-34.04]],.84,.42);
           // CNC machining center: enclosed work area, tool head, table and operator panel.
-          frameBox(-16,-8,.2,5.4,-13,-24,.83,.9,'#122b46');
-          frameBox(-15.2,-8.8,1,4.8,-13.15,-13.45,.9,.6,'#193857');
+          frameBox(-16,-8,.2,5.4,-13,-24,.83,.9,'#10434a');
+          frameBox(-15.2,-8.8,1,4.8,-13.15,-13.45,.9,.6,'#185258');
           line([[-15.1,3.15,-13.2],[-8.9,3.15,-13.2],[-8.9,4.55,-13.2],[-15.1,4.55,-13.2],[-15.1,3.15,-13.2]],.92,.68);
           line([[-12,3.2,-13.22],[-12,4.5,-13.22]],.93,.38);
           line([[-15.4,1.5,-24.1],[-8.6,1.5,-24.1],[-8.6,2,-23.3],[-15.4,2,-23.3],[-15.4,1.5,-24.1]],.92,.8);
           line([[-12,4.75,-14],[-12,3.6,-14],[-11.5,3.6,-14]],.95,.78);
-          frameBox(-7.2,-6.4,1.1,3.7,-15,-17,.96,.75,'#193857');
+          frameBox(-7.2,-6.4,1.1,3.7,-15,-17,.96,.75,'#185258');
           line([[-6.4,3.15,-15.08],[-6.4,2.3,-15.08]],.98,.7);
           for(var controlButton=0;controlButton<4;controlButton++)ring(-6.35,2.95-controlButton*.32,-16,.075,.99);
           // Hydraulic press with a wide bed, twin columns, ram and safety cage.
-          frameBox(8,18,.15,1.7,-34,-46,.86,.85,'#122b46');
-          for(var pressX of [9.2,16.8])frameBox(pressX-.38,pressX+.38,1.7,9.8,-35,-36,.88,.82,'#193857');
-          frameBox(8.5,17.5,9.2,10.2,-35.2,-36.2,.9,.9,'#193857');
-          frameBox(10.2,15.8,3.4,7.7,-35.4,-38,.94,.72,'#122b46');
-          frameBox(9,17,2.3,3.1,-37,-42,.96,.72,'#193857');
-          frameBox(18.7,20.8,2,5.7,-36,-38,.98,.62,'#122b46');
+          frameBox(8,18,.15,1.7,-34,-46,.86,.85,'#10434a');
+          for(var pressX of [9.2,16.8])frameBox(pressX-.38,pressX+.38,1.7,9.8,-35,-36,.88,.82,'#185258');
+          frameBox(8.5,17.5,9.2,10.2,-35.2,-36.2,.9,.9,'#185258');
+          frameBox(10.2,15.8,3.4,7.7,-35.4,-38,.94,.72,'#10434a');
+          frameBox(9,17,2.3,3.1,-37,-42,.96,.72,'#185258');
+          frameBox(18.7,20.8,2,5.7,-36,-38,.98,.62,'#10434a');
           line([[19,5.2,-36.05],[20.4,5.2,-36.05]],.99,.55);
           // Enclosed transfer platform and motor housing, clear of the cable lane.
-          frameBox(8.2,17.6,.55,1.35,-52,-70,.88,.64,'#122b46');
-          frameBox(15.4,17.1,1.35,2.55,-56,-58,.94,.56,'#193857');
+          frameBox(8.2,17.6,.55,1.35,-52,-70,.88,.64,'#10434a');
+          frameBox(15.4,17.1,1.35,2.55,-56,-58,.94,.56,'#185258');
           ring(16.25,1.9,-57,.42,.95);
           // Electrical cabinets, pump skid and a smaller lathe form a second recognizable bay.
           for(var cabinet=0;cabinet<3;cabinet++){
             var cabX=19.2+cabinet*1.5,cabZ=-58-cabinet%2*2;
-            frameBox(cabX,cabX+.85,.2,4.2,cabZ,cabZ-1.5,.91,.58,'#193857');
+            frameBox(cabX,cabX+.85,.2,4.2,cabZ,cabZ-1.5,.91,.58,'#185258');
             line([[cabX+.12,3.35,cabZ-.03],[cabX+.68,3.35,cabZ-.03]],.98,.45);
             for(var button=0;button<3;button++)ring(cabX+.3+button*.17,2.9,cabZ-.04,.055,.99);
           }
-          frameBox(-17,-9,.2,2.6,-49,-61,.89,.64,'#122b46');
+          frameBox(-17,-9,.2,2.6,-49,-61,.89,.64,'#10434a');
           function spindleRing(x,y,z,r,stage){var circle=[];for(var k=0;k<=12;k++){var angle=k/12*Math.PI*2;circle.push([x+Math.cos(angle)*r,y+Math.sin(angle)*r,z]);}line(circle,stage,.7);}
           for(var latheZ of [-50.5,-59.5])spindleRing(-13,1.4,latheZ,.72,.93);
           for(var latheAngle=0;latheAngle<8;latheAngle++){
@@ -2435,8 +2435,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           }
           spindleRing(-13,1.4,-50.35,.88,.94);
           line([[-16,2.2,-52],[-10,2.2,-52],[-10,2.2,-58],[-16,2.2,-58]],.94,.58);
-          frameBox(-16,-9,.2,2.1,-77,-86,.93,.62,'#122b46');
-          frameBox(-15.5,-9.5,2.1,3.2,-79,-84,.95,.58,'#193857');
+          frameBox(-16,-9,.2,2.1,-77,-86,.93,.62,'#10434a');
+          frameBox(-15.5,-9.5,2.1,3.2,-79,-84,.95,.58,'#185258');
           // Guardrails sit above the raised shelf and continue to both side walls.
           for(var railY of [7.2,7.55,7.9])line([[-28.5,railY,.65],[21.5,railY,.65]],.6,.85,undefined,true);
           for(var railX=-28.5;railX<=21.5;railX+=2.5)line([[railX,7.0,.65],[railX,7.9,.65]],.68,.45,undefined,true);
@@ -2683,7 +2683,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
 
         ctx.save();ctx.globalCompositeOperation='lighter';
         for(var laneData=0;laneData<pulseData.length;laneData++){
-          var data=pulseData[laneData],beamColor=laneData===0&&!fadeRange?'#38d5ff':rgb(mixColor(energyColors[laneData],[235,248,255],.28));
+          var data=pulseData[laneData],beamColor=laneData===0&&!fadeRange?'#36ded0':rgb(mixColor(energyColors[laneData],[235,248,255],.28));
           strokeCurrent(data.line,beamColor,reveal*(lowQuality?.08:.1),lowQuality?5:6.5);
           strokeCurrent(data.line,beamColor,reveal*(lowQuality?.16:.19),lowQuality?2:2.4);
         }
