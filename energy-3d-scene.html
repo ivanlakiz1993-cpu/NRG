@@ -865,19 +865,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         contourBase=mixColor(light,dark,contourMix);
         contourGlint=mixColor([255,255,255],[2,2,2],contourMix);
         contourHalo=mixColor([1,1,1],[248,248,248],contourMix);
-        var centre=mixColor([0,190,75],[0,0,0],finale);
+        var centre=mixColor([0,102,255],[0,0,0],finale);
         var key=[width,height,dpr,...color,...centre].join();
         // Cache only the background pixels; exposure and facade shimmer continue every frame.
         if(key!==backgroundKey){
           backgroundKey=key;skyContext.setTransform(dpr,0,0,dpr,0,0);
           skyContext.fillStyle=rgb(color);skyContext.fillRect(0,0,width,height);
-          // Keep the green horizon above the copy on wide and narrow screens.
+          // Keep the blue horizon above the copy on wide and narrow screens.
           skyContext.save();
           skyContext.translate(width*(width<=700?.59:.65),height*.42);
           skyContext.scale(width*.76,height*.55);
           var halo=skyContext.createRadialGradient(0,0,0,0,0,1);
           halo.addColorStop(0,rgb(centre));
-          halo.addColorStop(.63,rgb(mixColor([4,38,17],[0,0,0],finale)));
+          halo.addColorStop(.63,rgb(mixColor([5,19,50],[0,0,0],finale)));
           halo.addColorStop(1,rgb(color));
           skyContext.fillStyle=halo;skyContext.fillRect(-1,-1,2,2);
           skyContext.restore();
@@ -2118,7 +2118,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             if(points.length<3)return;
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){ctx.save();ctx.globalAlpha=smoothstep((grow-.35)/.4);maskArchitecture(points);ctx.restore();
-            fillPolygon3D(points,face.normal[1]>0?'#28191d':face.normal[0]>.1?'#190f12':'#100d0e',null,smoothstep((grow-.55)/.4)*leave);
+            fillPolygon3D(points,'#000000',null,smoothstep((grow-.55)/.4)*leave);
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
