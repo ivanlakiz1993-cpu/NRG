@@ -848,9 +848,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       }
 
       var backgroundKey='';
-      function drawBackground() {
+      function drawBackground(journeyIndex) {
         var color=backgroundColor(currentRouteIndex/(route.length-1));
-        var finale=smoothstep((currentRouteIndex-mapRiseEnd+48)/48);
+        var finale=smoothstep((journeyIndex-mapRiseEnd)/32);
+        var river=smoothstep((cameraX-184)/45);
         color=mixColor(color,[0,0,0],finale);
         function relativeLuminance(c){return c.reduce((sum,v,i)=>{v=v/255;v=v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);return sum+v*[.2126,.7152,.0722][i]},0)}
         function contrast(a,b){var x=relativeLuminance(a),y=relativeLuminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)}
@@ -866,14 +867,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         contourGlint=mixColor([255,255,255],[2,2,2],contourMix);
         contourHalo=mixColor([1,1,1],[248,248,248],contourMix);
         var centre=mixColor([0,102,255],[0,0,0],finale);
-        var key=[width,height,dpr,...color,...centre].join();
+        var key=[width,height,dpr,river,...color,...centre].join();
         // Cache only the background pixels; exposure and facade shimmer continue every frame.
         if(key!==backgroundKey){
           backgroundKey=key;skyContext.setTransform(dpr,0,0,dpr,0,0);
           skyContext.fillStyle=rgb(color);skyContext.fillRect(0,0,width,height);
           // Keep the blue horizon above the copy on wide and narrow screens.
           skyContext.save();
-          skyContext.translate(width*(width<=700?.59:.65),height*.42);
+          skyContext.translate(width*(width<=700?.59:.65),height*(.42-.32*river));
           skyContext.scale(width*.76,height*.55);
           var halo=skyContext.createRadialGradient(0,0,0,0,0,1);
           halo.addColorStop(0,rgb(centre));
@@ -883,18 +884,14 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           skyContext.restore();
         }
         ctx.drawImage(skyLayer,0,0,width,height);
+        // Darken the enclosed hall as the camera passes the two portals.
+        var interior=smoothstep((cameraX-64)/12)*(1-smoothstep((cameraX-184)/8));
+        if(interior>0){
+          ctx.save();ctx.globalAlpha=interior;ctx.fillStyle='#000';
+          ctx.fillRect(0,0,width,height);ctx.restore();
+        }
       }
-      function maskArchitecture(points){
-        var projected=projectedPolygon(points).filter(p=>p.visible).sort((a,b)=>a.x-b.x||a.y-b.y);
-        if(projected.length<3)return;
-        function cross(o,a,b){return (a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x)}
-        var lower=[],upper=[];
-        projected.forEach(function(p){while(lower.length>1&&cross(lower[lower.length-2],lower[lower.length-1],p)<=0)lower.pop();lower.push(p)});
-        projected.slice().reverse().forEach(function(p){while(upper.length>1&&cross(upper[upper.length-2],upper[upper.length-1],p)<=0)upper.pop();upper.push(p)});
-        var hull=lower.slice(0,-1).concat(upper.slice(0,-1));
-        ctx.save();ctx.beginPath();ctx.moveTo(hull[0].x,hull[0].y);hull.slice(1).forEach(p=>ctx.lineTo(p.x,p.y));ctx.closePath();ctx.clip();
-        ctx.drawImage(skyLayer,0,0,width,height);ctx.restore();
-      }
+
       // Continuous streetscape: staggered architecture frames both sides of the journey.
       function hasBlackBackgroundAt(x,z){
         var nearestIndex=0,nearestDistance=Infinity;
@@ -1490,7 +1487,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           shoreRocks.push({x:sx,z:sz,radius:radius});
         }
       }
-      var bankPanelEnd=hydroPanels.length,bankPathEnd=hydroPaths.length;
+      var bankPathEnd=hydroPaths.length;
       function damBlock(left,right,bottom,top,front,back){
         var a=damFront(left,bottom,front),b=damFront(right,bottom,front),c=damFront(right,top,front),d=damFront(left,top,front);
         var e=damFront(left,bottom,back),f=damFront(right,bottom,back),g=damFront(right,top,back),h=damFront(left,top,back);
@@ -1641,6 +1638,15 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           strokePath3D([[sx+3,.14,sz-.3],[sx+1,.14,sz+.45],[sx-1.2,.14,sz-.2],[sx-3,.14,sz+.35]],rgb(contourGlint),reveal*(.22+.25*(1-cycle/34)),.75+(spray%2)*.25);
         }
       }
+      var riverBed=[[186,0,-224],[355,0,-224],[355,0,-146],[186,0,-146]];
+      function fillHydroSilhouette(){
+        // All solid surfaces occlude the sky even when fine strokes are culled.
+        // Cover the narrow gap between the water mesh and the curved dam base.
+        fillPolygon3D(riverBed,'#000',null,1);
+        for(var panel of hydroPanels){
+          fillPolygon3D(panel.points,'#000','#000',1);
+        }
+      }
       function drawHydroScene(head){
         var reveal=smoothstep((head[0]-188)/72);
         if(reveal<=0)return;
@@ -1651,18 +1657,8 @@ function sampleCurve(controlPoints, samplesPerLeg) {
           if(p.weight>=1)strokePaths3D(p.paths,rgb(contourHalo),reveal*p.alpha*.12,p.weight+.75);
           strokePaths3D(p.paths,rgb(contourBase),reveal*p.alpha,p.weight);
         }}
-        // Paint the dam first, then the nearer cliffs over it so no far outlines leak through rock.
-        for(var panel=bankPanelEnd;panel<hydroPanels.length;panel+=(lowDetail?2:1)){
-          var hydroPanel=hydroPanels[panel];
-          if(shouldDrawFineSurface(hydroPanel.points))fillSurface3D(hydroPanel.points,hydroPanel.color,reveal);
-        }
         drawPaths(1);
-        for(var panel=1;panel<bankPanelEnd;panel+=(lowDetail?3:1)){
-          var bankPanel=hydroPanels[panel];
-          if(shouldDrawFineSurface(bankPanel.points))fillSurface3D(bankPanel.points,bankPanel.color,reveal);
-        }
         drawPaths(0);
-        fillSurface3D(hydroPanels[0].points,hydroPanels[0].color,reveal);
         drawMovingWater(reveal);
       }
       // Rolling, contour-only land and black, outlined turbines sit to the left of the factory.
@@ -2065,6 +2061,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.stroke();
         ctx.restore();
       }
+      // Back the open aisle with darkness until the river comes into view.
+      var workshopBackdrop=[[181,0,-213.5],[181,19.8,-213.5],[181,25.2,-201],
+        [181,27.2,-188.5],[181,25.2,-176],[181,19.8,-163.5],[181,0,-163.5]];
       function drawStreetscape(head){
         var time=reduceMotion?0:performance.now()*.00035;
         var lightNow=performance.now();
@@ -2081,7 +2080,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         streetscape.forEach(function(building){
           var ahead=building.routeIndex===undefined?head[2]-building.z:building.routeIndex-currentRouteIndex;
           var grow=drawingProgress(building,head),leave=buildingLeave(building,ahead);
-          if((grow<=0&&!(building.final&&insideFactory))||leave<=0||(!building.final&&building.routeIndex===undefined&&building.z>cameraZ-4))return;
+          if((grow<=0&&!(building.final&&insideFactory))||(!building.final&&building.routeIndex===undefined&&building.z>cameraZ+building.depth))return;
           if(compactViewport&&!building.final&&!geometryOnScreen(building.screenBoundsPoints,4)){
             renderStats.culledBuildings++;
             building.faces.forEach(function(face){
@@ -2108,6 +2107,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         queue.sort((a,b)=>b.depth-a.depth);
         prepareFactoryDetails(finalFactory);
         var factoryGrow=drawingProgress(finalFactory,head);
+        if(factoryGrow>0&&cameraX<181)fillPolygon3D(workshopBackdrop,'#000','#000',smoothstep(factoryGrow/.55));
         var equipmentDepth=finalFactory.detailPanels.filter(p=>detailAmount(factoryGrow,p.stage)>.01&&shouldDrawFineSurface(p.points)).map(function(panel){
           return {building:finalFactory,face:{points:panel.points},grow:1};
         });
@@ -2117,8 +2117,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var points=face.points;
             if(points.length<3)return;
             var projected=projectedPolygon(points);if(projected.length<3)return;
-            if(pass===0){ctx.save();ctx.globalAlpha=smoothstep((grow-.35)/.4);maskArchitecture(points);ctx.restore();
-            fillPolygon3D(points,'#000000',null,smoothstep((grow-.55)/.4)*leave);
+            if(pass===0){
+            // Fade departing outlines, but keep the solid face until it leaves the view.
+            fillPolygon3D(points,'#000','#000',smoothstep((grow-.55)/.4));
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
@@ -3180,8 +3181,9 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         // The map stays on the sticky canvas. Fade the contact text with it.
         contactFinale.style.opacity=mapOpacity>0&&mapOpacity<1?mapOpacity:'';
         var finale=mapFinaleState(journeyIndex);
-        drawBackground();
+        drawBackground(journeyIndex);
         if(finale.darkness<1){
+          if(head[0]>188)fillHydroSilhouette();
           drawStreetscape(head);drawHydroScene(head);
           drawWindField(head,performance.now()/1000);
         }else prepareDepth([]);
