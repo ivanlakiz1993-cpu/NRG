@@ -865,19 +865,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         contourBase=mixColor(light,dark,contourMix);
         contourGlint=mixColor([255,255,255],[2,2,2],contourMix);
         contourHalo=mixColor([1,1,1],[248,248,248],contourMix);
-        var centre=mixColor([0,102,255],[0,0,0],finale);
+        var centre=mixColor([0,190,75],[0,0,0],finale);
         var key=[width,height,dpr,...color,...centre].join();
         // Cache only the background pixels; exposure and facade shimmer continue every frame.
         if(key!==backgroundKey){
           backgroundKey=key;skyContext.setTransform(dpr,0,0,dpr,0,0);
           skyContext.fillStyle=rgb(color);skyContext.fillRect(0,0,width,height);
-          // Keep the blue horizon above the copy on wide and narrow screens.
+          // Keep the green horizon above the copy on wide and narrow screens.
           skyContext.save();
           skyContext.translate(width*(width<=700?.59:.65),height*.42);
           skyContext.scale(width*.76,height*.55);
           var halo=skyContext.createRadialGradient(0,0,0,0,0,1);
           halo.addColorStop(0,rgb(centre));
-          halo.addColorStop(.63,rgb(mixColor([5,19,50],[0,0,0],finale)));
+          halo.addColorStop(.63,rgb(mixColor([4,38,17],[0,0,0],finale)));
           halo.addColorStop(1,rgb(color));
           skyContext.fillStyle=halo;skyContext.fillRect(-1,-1,2,2);
           skyContext.restore();
