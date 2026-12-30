@@ -1857,10 +1857,13 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         outline(m.hub,1.05);
         if(fine)windSurface(m.cap,alpha*fine,.85);
       }
+      // Keep every house reached by the automatic intro solid, even on return to #top.
+      var openingZ=at(sceneStart+.45*(routeEnd+480-sceneStart)/21.4)[2];
       function drawingProgress(building,head){
         if(building.final)return smoothstep((currentRouteIndex-originalRouteEnd+25)/150);
         var distance=building.routeIndex===undefined?head[2]-building.z:building.routeIndex-currentRouteIndex;
         var stagger=building.side===1?3.2:0;
+        if(building.routeIndex===undefined&&openingZ-building.z+stagger<38)return 1;
         var rise=smoothstep((38-distance-stagger)/17);
         return smoothstep(scrollProgress/.035)*rise;
       }
@@ -2072,6 +2075,26 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         ctx.restore();
       }
       // Test visibility at the wall, then clip the deeper glass against the opening.
+      // Reuse a small matte grain tile and a normalized sky reflection.
+      function facadeGrain(base){
+        var tile=document.createElement('canvas');
+        tile.width=tile.height=128;
+        var paint=tile.getContext('2d'),pixels=paint.createImageData(128,128);
+        for(var i=0;i<pixels.data.length;i+=4){
+          var shade=base+Math.floor(windowRandom(i+17)*7);
+          pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=shade;
+          pixels.data[i+3]=255;
+        }
+        paint.putImageData(pixels,0,0);
+        return ctx.createPattern(tile,'repeat');
+      }
+      var wallGrain=[facadeGrain(3),facadeGrain(8)];
+      var skyReflection=ctx.createLinearGradient(0,0,.68,1);
+      skyReflection.addColorStop(0,'#86b4e8');
+      skyReflection.addColorStop(.38,'#446995');
+      skyReflection.addColorStop(.4,'#accaff');
+      skyReflection.addColorStop(.52,'#30486a');
+      skyReflection.addColorStop(1,'#080e16');
       function drawGlazing(pane,bounds,fade,factory,gradient,glass,detail){
         var projection=projectedWindow(glass);
         var a=bounds.vertices,g=projection.vertices;
@@ -2087,6 +2110,19 @@ function sampleCurve(controlPoints, samplesPerLeg) {
         }
         ctx.stroke();
         tracePane(g);
+        if(!factory&&pane.brightness<.85&&detailMode!=="low"){
+          var w=bounds.right-bounds.left,h=bounds.bottom-bounds.top;
+          var strength=smoothstep((Math.min(w,h)-(compactViewport?24:18))/16);
+          if(strength>0){
+            ctx.save();
+            ctx.translate(bounds.left,bounds.top);
+            ctx.scale(w,h);
+            ctx.globalAlpha=fade*strength*(.08+.06*windowRandom(pane.lightSeed))*(1-pane.brightness);
+            ctx.fillStyle=skyReflection;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
         if(pane.brightness>0)fillRoom(pane,projection,fade*pane.brightness);
         fade*=detail;
         ctx.globalAlpha=fade*(.72+.28*pane.brightness);
@@ -2158,7 +2194,12 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             var projected=projectedPolygon(points);if(projected.length<3)return;
             if(pass===0){
             // Fade departing outlines, but keep the solid face until it leaves the view.
-            fillPolygon3D(points,'#000','#000',smoothstep((grow-.55)/.4));
+            var wall='#000';
+            if(!building.final&&face.windows.length){
+              var side=Math.abs(face.normal[0])>Math.abs(face.normal[2])?1:0;
+              wall=compactViewport||detailMode==="low"?(side?'#0b0b0b':'#060606'):wallGrain[side];
+            }
+            fillPolygon3D(points,wall,'#000',smoothstep((grow-.55)/.4));
             face.windows.forEach(function(pane){
               var amount=building.final?smoothstep((grow-.5-pane.points[0][1]/roofHeight*.18)/.25):
                 smoothstep((grow-.27-pane.points[0][1]/roofHeight*.05)/.25);
