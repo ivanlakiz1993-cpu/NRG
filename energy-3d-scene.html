@@ -2101,18 +2101,32 @@ function sampleCurve(controlPoints, samplesPerLeg) {
       // Test visibility at the wall, then clip the deeper glass against the opening.
       // Reuse a small matte grain tile and a normalized sky reflection.
       function facadeGrain(base){
+        var tone=Array.isArray(base)?base:[base,base,base];
         var tile=document.createElement('canvas');
         tile.width=tile.height=128;
         var paint=tile.getContext('2d'),pixels=paint.createImageData(128,128);
         for(var i=0;i<pixels.data.length;i+=4){
-          var shade=base+Math.floor(windowRandom(i+17)*7);
-          pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=shade;
+          var grain=Math.floor(windowRandom(i+17)*7);
+          for(var channel=0;channel<3;channel++)pixels.data[i+channel]=tone[channel]+grain;
           pixels.data[i+3]=255;
         }
         paint.putImageData(pixels,0,0);
         return ctx.createPattern(tile,'repeat');
       }
       var wallGrain=[facadeGrain(3),facadeGrain(8)];
+      // Pairs follow the left and right sides of the street, starting at the entrance.
+      var openingColors=[[null,'beige'],['grey','white'],['beige',null],[null,'white'],['white','grey']];
+      var finishes={};
+      for(var [nameKey,tone] of Object.entries({white:[236,234,226],beige:[210,181,146],grey:[133,135,136]})){
+        finishes[nameKey]=[1,.68].map(function(light){
+          var color=tone.map(v=>Math.round(v*light));
+          return {flat:rgb(color),grain:facadeGrain(color)};
+        });
+      }
+      streetscape.forEach(function(b){
+        var pair=openingColors[b.block];
+        if(pair)b.finish=finishes[pair[b.side===1?1:0]];
+      });
       var hydroMaterials={concrete:wallGrain[1],rib:facadeGrain(13)};
       var skyReflection=ctx.createLinearGradient(0,0,.68,1);
       skyReflection.addColorStop(0,'#86b4e8');
@@ -2221,7 +2235,10 @@ function sampleCurve(controlPoints, samplesPerLeg) {
             // Fade departing outlines, but keep the solid face until it leaves the view.
             var wall='#000';
             // Keep facade materials stable when scrolling changes the adaptive detail level.
-            if(face.windows.length){
+            if(building.finish){
+              var finish=building.finish[Math.abs(face.normal[0])>Math.abs(face.normal[2])?1:0];
+              wall=quality==="low"?finish.flat:finish.grain;
+            }else if(face.windows.length){
               var side=Math.abs(face.normal[0])>Math.abs(face.normal[2])?1:0;
               wall=quality==="low"?(side?'#0b0b0b':'#060606'):wallGrain[side];
             }
@@ -2233,6 +2250,7 @@ function sampleCurve(controlPoints, samplesPerLeg) {
                 if(amount>.95)fillPolygon3D(pane.points,'#000000',null,smoothstep((amount-.95)/.05)*leave);
                 return;
               }
+              if(building.finish)fillPolygon3D(pane.points,'#102232',null,smoothstep((grow-.55)/.4));
               pane.brightness=windowLightAmount(pane,panePower(building,pane),lightNow,building.final);
             });
             return;}
